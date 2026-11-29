@@ -51,26 +51,27 @@ export class PositionPoint extends THREE.Group {
     const parent = this.instance.current
     if (!parent || !parent.geometry) return
     const instanceId = parent.userData.instances.indexOf(this.instanceKey)
-    // If the instance wasn't found or exceeds the parents draw range, bail out
-    if (instanceId === -1 || instanceId > parent.geometry.drawRange.count) return
-
-    const self = this
+    // If the instance wasn't found or isn't drawn (past the parent's drawRange.count), bail out
+    if (instanceId === -1 || instanceId >= parent.geometry.drawRange.count) return
 
     const threshold = raycaster.params.Points?.threshold ?? 1
-    _sphere.set(self.getWorldPosition(_position), threshold)
+    _sphere.set(this.getWorldPosition(_position), threshold)
     if (raycaster.ray.intersectsSphere(_sphere) === false) return
 
+    // Test in the parent's space, where the point is drawn: the same transform useFrame
+    // applies when it writes the point into the buffer, and the space THREE.Points tests in.
     _inverseMatrix.copy(parent.matrixWorld).invert()
     _ray.copy(raycaster.ray).applyMatrix4(_inverseMatrix)
+    _position.applyMatrix4(_inverseMatrix)
 
-    const localThreshold = threshold / ((self.scale.x + self.scale.y + self.scale.z) / 3)
+    const localThreshold = threshold / ((parent.scale.x + parent.scale.y + parent.scale.z) / 3)
     const localThresholdSq = localThreshold * localThreshold
-    const rayPointDistanceSq = _ray.distanceSqToPoint(self.position)
+    const rayPointDistanceSq = _ray.distanceSqToPoint(_position)
 
     if (rayPointDistanceSq < localThresholdSq) {
       const intersectPoint = new THREE.Vector3()
-      _ray.closestPointToPoint(self.position, intersectPoint)
-      intersectPoint.applyMatrix4(self.matrixWorld)
+      _ray.closestPointToPoint(_position, intersectPoint)
+      intersectPoint.applyMatrix4(parent.matrixWorld)
       const distance = raycaster.ray.origin.distanceTo(intersectPoint)
       if (distance < raycaster.near || distance > raycaster.far) return
       intersects.push({

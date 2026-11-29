@@ -3243,7 +3243,7 @@
         },
         "legacy": {
           "story": true,
-          "test": false,
+          "test": true,
           "docs": false,
           "exercised": true
         },

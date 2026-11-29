@@ -272,6 +272,21 @@ reaches the screen is fully compiled on both renderers. Wrap it in a
 **Files changed:** `src/core/Loaders/Preload/Preload.tsx`,
 `src/core/Loaders/Preload/Preload.stories.tsx`
 
+#### `<Point>` hits report the right point and distance
+
+`PositionPoint.raycast` found the closest point on the ray in the parent's
+space but mapped it to world space with the point's own matrix, so the point's
+position was added twice: a `<Point>` at (1, 2, 3) hit by a ray from (1, 2, 10)
+reported `e.point` (2, 4, 6) and `e.distance` 4.58 instead of (1, 2, 3) and 7.
+r3f orders hits by distance, so with overlapping points an event could go to
+the wrong one. It now maps through the parent's matrix, scales the threshold
+by the parent as `THREE.Points` does, and skips the first undrawn point
+(`>=` instead of `>` against the draw count). Fixed in both implementations.
+
+**Files changed:** `src/legacy/Geometry/Points/Points.tsx`,
+`src/legacy/Geometry/Points/Points.test.ts` (new),
+`src/webgpu/Geometry/Points/Points.tsx`, `src/webgpu/Geometry/Points/Points.test.ts`
+
 ### Fixes
 
 #### `PerspectiveCamera` / `OrthographicCamera`: `frames` survives re-renders; film-into-texture stories

@@ -1,0 +1,124 @@
+import { describe, expect, it } from 'vitest'
+import * as THREE from 'three/webgpu'
+import { INSTANCE_POSITION, bindPositionNode, createQuadGeometry, instanced, raycastInstances } from './Points'
+
+// Not part of `yarn test` yet (vitest.config.ts only includes test/canary). Run with:
+//   npx vitest run --config /dev/null src/webgpu/Geometry/Points/Points.test.ts --environment node
+
+function cloud(positions: number[], stride: 2 | 3 = 3) {
+  const geometry = createQuadGeometry()
+  geometry.setAttribute(INSTANCE_POSITION, instanced(new Float32Array(positions), stride))
+  geometry.instanceCount = positions.length / stride
+  const sprite = new THREE.Sprite(new THREE.PointsNodeMaterial())
+  sprite.geometry = geometry
+  sprite.updateMatrixWorld()
+  return sprite
+}
+
+function castDownZ(sprite: THREE.Sprite, x: number, y: number, threshold = 0.1) {
+  const raycaster = new THREE.Raycaster(new THREE.Vector3(x, y, 10), new THREE.Vector3(0, 0, -1))
+  raycaster.params.Points = { threshold }
+  const hits: THREE.Intersection[] = []
+  raycastInstances.call(sprite, raycaster, hits)
+  return hits
+}
+
+describe('Points (WebGPU) geometry', () => {
+  it('is a unit quad like THREE.Sprite, drawn once per point', () => {
+    const geometry = createQuadGeometry()
+    expect(geometry.isInstancedBufferGeometry).toBe(true)
+    expect(geometry.index!.count).toBe(6)
+    expect(geometry.getAttribute('position').count).toBe(4)
+    expect(geometry.getAttribute('uv').count).toBe(4)
+  })
+
+  it('stores per-point data as instanced attributes', () => {
+    const attr = instanced(new Float32Array(9), 3)
+    expect(attr.isInstancedBufferAttribute).toBe(true)
+    expect(attr.count).toBe(3)
+  })
+})
+
+describe('Points (WebGPU) raycast', () => {
+  it('hits the point under the ray, not the sprite quad at the origin', () => {
+    const sprite = cloud([0, 0, 0, 2, 0, 0, 4, 0, 0])
+    const hits = castDownZ(sprite, 4, 0)
+    expect(hits).toHaveLength(1)
+    expect(hits[0].index).toBe(2)
+    expect(hits[0].object).toBe(sprite)
+    expect(hits[0].point.x).toBeCloseTo(4)
+  })
+
+  it('misses outside the threshold', () => {
+    expect(castDownZ(cloud([0, 0, 0]), 0.5, 0, 0.1)).toHaveLength(0)
+    expect(castDownZ(cloud([0, 0, 0]), 0.05, 0, 0.1)).toHaveLength(1)
+  })
+
+  it('ignores points past instanceCount, as THREE.Points ignores points past drawRange', () => {
+    const sprite = cloud([0, 0, 0, 4, 0, 0])
+    ;(sprite.geometry as THREE.InstancedBufferGeometry).instanceCount = 1
+    expect(castDownZ(sprite, 4, 0)).toHaveLength(0)
+    expect(castDownZ(sprite, 0, 0)).toHaveLength(1)
+  })
+
+  it('reads stride-2 positions with z = 0', () => {
+    const sprite = cloud([0, 0, 3, 1], 2)
+    const hits = castDownZ(sprite, 3, 1)
+    expect(hits).toHaveLength(1)
+    expect(hits[0].index).toBe(1)
+    expect(hits[0].point.z).toBeCloseTo(0)
+  })
+
+  it('applies the object transform', () => {
+    const sprite = cloud([1, 0, 0])
+    sprite.position.set(5, 0, 0)
+    sprite.updateMatrixWorld()
+    expect(castDownZ(sprite, 1, 0)).toHaveLength(0)
+    expect(castDownZ(sprite, 6, 0)).toHaveLength(1)
+  })
+})
+
+describe('Points (WebGPU) material binding', () => {
+  type WithPosition = THREE.Material & { positionNode?: THREE.Node | null }
+
+  it('points a material without a positionNode at the instance positions', () => {
+    const material = new THREE.PointsNodeMaterial() as WithPosition
+    const version = material.version
+    bindPositionNode(material, 3)
+    expect(material.positionNode).toBeTruthy()
+    expect(material.version).toBeGreaterThan(version)
+  })
+
+  it('also binds a plain PointsMaterial, which the renderer converts and copies from', () => {
+    const material = new THREE.PointsMaterial() as WithPosition
+    bindPositionNode(material, 3)
+    expect(material.positionNode).toBeTruthy()
+  })
+
+  it('leaves a user positionNode alone', () => {
+    const material = new THREE.PointsNodeMaterial() as WithPosition
+    const own = new THREE.Node()
+    material.positionNode = own
+    bindPositionNode(material, 3)
+    expect(material.positionNode).toBe(own)
+  })
+
+  it('is idempotent, and swaps its own node when the stride changes', () => {
+    const material = new THREE.PointsNodeMaterial() as WithPosition
+    bindPositionNode(material, 3)
+    const vec3Node = material.positionNode
+    const version = material.version
+    bindPositionNode(material, 3)
+    expect(material.version).toBe(version)
+
+    bindPositionNode(material, 2)
+    expect(material.positionNode).not.toBe(vec3Node)
+    expect(material.version).toBeGreaterThan(version)
+  })
+
+  it('binds every material of a multi-material object', () => {
+    const materials = [new THREE.PointsNodeMaterial(), new THREE.PointsNodeMaterial()] as WithPosition[]
+    bindPositionNode(materials, 3)
+    expect(materials.every((m) => m.positionNode)).toBe(true)
+  })
+})

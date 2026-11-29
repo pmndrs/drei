@@ -4,19 +4,21 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup } from '@sb/Setup'
 
-import { Point, Points, PointMaterial } from 'drei'
-import { shaderMaterial } from '../../../legacy/Materials/shaderMaterial/shaderMaterial'
-import { extend, useFrame, useThree } from '@react-three/fiber'
+import { Point, Points } from './Points'
+import { PointMaterial } from '@legacy/Materials/PointMaterial'
+import { shaderMaterial } from '../../Materials/shaderMaterial/shaderMaterial'
+import { extend, useFrame, useThree } from '@react-three/fiber/legacy'
 
 import * as buffer from 'maath/buffer'
 import * as misc from 'maath/misc'
 
 export default {
   title: 'Geometry/Points',
+  tags: ['legacyOnly'],
   component: Points,
   decorators: [
     (Story, context) => (
-      <Setup renderer={context.globals.renderer} cameraPosition={new Vector3(10, 10, 10)}>
+      <Setup renderer={context.globals.renderer} limitedTo="legacy" cameraPosition={new Vector3(10, 10, 10)}>
         <Story />
       </Setup>
     ),

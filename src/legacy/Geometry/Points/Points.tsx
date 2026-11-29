@@ -238,7 +238,11 @@ export const PointsBuffer: ForwardRefComponent<PointsBuffersProps, THREE.Points>
  *
  * @example With buffers
  * ```jsx
- * <Points positions={new Float32Array([0,0,0, 1,1,0])} />
+ * // Create the array once (outside render, or in useState/useMemo): a new
+ * // array on every render rebuilds the buffers.
+ * const positions = new Float32Array([0,0,0, 1,1,0])
+ *
+ * <Points positions={positions} />
  * ```
  *
  * @example Declarative

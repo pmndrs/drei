@@ -210,22 +210,8 @@ export const PointsBuffer: ForwardRefComponent<PointsBuffersProps, THREE.Points>
     <points ref={pointsRef} {...props}>
       <bufferGeometry>
         <bufferAttribute attach="attributes-position" args={[positions, stride]} usage={THREE.DynamicDrawUsage} />
-        {colors && (
-          <bufferAttribute
-            attach="attributes-color"
-            args={[colors, stride]}
-            count={colors.length / stride}
-            usage={THREE.DynamicDrawUsage}
-          />
-        )}
-        {sizes && (
-          <bufferAttribute
-            attach="attributes-size"
-            args={[sizes, 1]}
-            count={sizes.length / stride}
-            usage={THREE.DynamicDrawUsage}
-          />
-        )}
+        {colors && <bufferAttribute attach="attributes-color" args={[colors, 3]} usage={THREE.DynamicDrawUsage} />}
+        {sizes && <bufferAttribute attach="attributes-size" args={[sizes, 1]} usage={THREE.DynamicDrawUsage} />}
       </bufferGeometry>
       {children}
     </points>

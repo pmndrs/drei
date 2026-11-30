@@ -107,7 +107,7 @@ WebGPU they were 1px points.
 
 Both components now have a WebGPU implementation and are routed through
 `#drei-platform`, so the root and `/webgpu` get it and `/legacy` keeps the WebGL
-one unchanged:
+one:
 
 - `Points` on WebGPU draws one `THREE.Sprite`, instanced once per point, which
   is how three documents sized points on WebGPU. Positions, colours and sizes
@@ -286,6 +286,16 @@ by the parent as `THREE.Points` does, and skips the first undrawn point
 **Files changed:** `src/legacy/Geometry/Points/Points.tsx`,
 `src/legacy/Geometry/Points/Points.test.ts` (new),
 `src/webgpu/Geometry/Points/Points.tsx`, `src/webgpu/Geometry/Points/Points.test.ts`
+
+#### `Points` colours are RGB with `stride={2}` on WebGL
+
+`PointsBuffer` on WebGL gave the `color` attribute an item size of `stride`, so
+with `stride={2}` each colour was read as two components and the colours came
+out wrong. Colours are now always RGB, as on WebGPU. The explicit `count` on
+the colour and size attributes is gone too; the size one divided by `stride`
+although sizes hold one value per point.
+
+**Files changed:** `src/legacy/Geometry/Points/Points.tsx`
 
 ### Fixes
 

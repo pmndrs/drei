@@ -16,6 +16,9 @@ import * as misc from 'maath/misc'
 export default {
   title: 'Geometry/Points (WebGPU)',
   component: Points,
+  // Each scene builds its own buffers and spreads args over them, so a Controls value
+  // (stride, positions, ...) would only replace them with nonsense.
+  parameters: { controls: { disable: true } },
   decorators: [
     (Story, context) => (
       <Setup renderer={context.globals.renderer} limitedTo="webgpu" cameraPosition={new Vector3(10, 10, 10)}>

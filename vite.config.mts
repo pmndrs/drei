@@ -48,6 +48,45 @@ export default defineConfig({
           setupFiles: ['.storybook/vitest.setup.ts'],
         },
       },
+      {
+        // Plain browser tests that need a real DOM and real renderers but no story,
+        // e.g. Html's root lifecycle (#2867). They run with the stories.
+        extends: true,
+        optimizeDeps: {
+          include: [
+            'three',
+            'three/webgpu',
+            '@react-three/fiber',
+            '@react-three/fiber/legacy',
+            '@react-three/fiber/extension',
+            'react',
+            'react-dom/client',
+          ],
+        },
+        resolve: {
+          alias: {
+            '#three': 'three',
+          },
+        },
+        test: {
+          name: 'browser',
+          include: ['test/browser/**/*.test.{ts,tsx}'],
+          browser: {
+            enabled: true,
+            headless: true,
+            screenshotFailures: false,
+            provider: playwright({
+              // Software WebGL so the tests run without a GPU.
+              launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+            }),
+            instances: [
+              {
+                browser: 'chromium',
+              },
+            ],
+          },
+        },
+      },
     ],
   },
 })

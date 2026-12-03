@@ -259,9 +259,9 @@ Html now defers its DOM root unmount until React has finished committing. Effect
 replay cancels a pending teardown and retains the existing root. Browser regressions
 cover cleanup with and without StrictMode, label remounts, portal moves, and transform
 changes with both renderer classes. WebGPURenderer uses its WebGL backend in these tests.
+They run as the `browser` project in `vite.config.mts`, next to the stories (`yarn test:stories`).
 
-**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`,
-`test/browser/vitest.config.ts`, `package.json`.
+**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`, `vite.config.mts`
 
 #### Reject colliding generated documentation outputs (#2812)
 

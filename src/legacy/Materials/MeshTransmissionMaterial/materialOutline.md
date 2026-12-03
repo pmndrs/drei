@@ -75,7 +75,7 @@ The material **sets `transmission = 0`** on the base MeshPhysicalMaterial to pre
 │                                                                 │
 │  6. Restore original state                                      │
 │     • scene.background = oldBg                                  │
-│     • gl.setRenderTarget(null) - back to screen                 │
+│     • gl.setRenderTarget(previous target, cube face, mip level) │
 │     • gl.toneMapping = oldTone                                  │
 │                                                                 │
 │  7. THREE.js renders the final scene (automatic)                │
@@ -135,7 +135,7 @@ Frame N:
 │   │   └── Everything EXCEPT our mesh (it's discarded)
 │   ├── Swap material → MeshTransmissionMaterial
 │   ├── Set buffer = fboMain.texture
-│   └── Restore state, setRenderTarget(null)
+│   └── Restore state and the previously bound render target
 │
 └── Three.js renders to screen
     └── Our mesh visible with MeshTransmissionMaterial
@@ -166,7 +166,7 @@ Frame N:
 │   ├── Reset: buffer = fboMain.texture
 │   ├── Reset: side = FrontSide
 │   ├── Reset: thickness = original
-│   └── Restore state, setRenderTarget(null)
+│   └── Restore state and the previously bound render target
 │
 └── Three.js renders to screen
     └── Our mesh renders FRONT, sampling fboMain

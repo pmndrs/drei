@@ -43,8 +43,9 @@ export interface BlurPassProps {
  * ```ts
  * const blur = new BlurPass({ resolution: 256, width: 512, height: 512 })
  * // inside useFrame:
+ * const previous = renderer.getRenderTarget()
  * blur.render(renderer, fboA, fboB)
- * renderer.setRenderTarget(null)
+ * renderer.setRenderTarget(previous)
  * ```
  */
 export class BlurPass {
@@ -93,8 +94,8 @@ export class BlurPass {
    *
    * Reads `inputBuffer`, ping-pongs through the internal targets, and writes the
    * final pass into `outputBuffer` (or the canvas when `renderToScreen` is true).
-   * The render target is left bound, matching the legacy pass — restore it with
-   * `renderer.setRenderTarget(null)` when you are done.
+   * The render target is left bound, matching the legacy pass — rebind the target that was bound
+   * before (not `null`, which would drop a View's or effect pass's target) when you are done.
    */
   render(renderer: THREE.Renderer, inputBuffer: THREE.RenderTarget, outputBuffer: THREE.RenderTarget | null = null) {
     const material = this.convolutionMaterial

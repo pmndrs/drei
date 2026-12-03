@@ -18,7 +18,8 @@ const __dirname = path.dirname(__filename)
  */
 export default defineConfig({
   test: {
-    include: ['test/canary/**/*.test.{ts,mjs}'],
+    // Plus unit tests for alias-free helpers, which run in node without a build.
+    include: ['test/canary/**/*.test.{ts,mjs}', 'src/utils/renderState.test.ts'],
     environment: 'node',
     globals: true,
 

@@ -13,6 +13,7 @@ import { extend, ThreeElements, useFrame } from '@react-three/fiber/legacy'
 import { useFBO } from '@core/Portal/Fbo'
 import { DiscardMaterial } from '@legacy/Materials/DiscardMaterial'
 import { ForwardRefComponent } from '@utils/ts-utils'
+import { withRenderTarget } from '@utils/renderState'
 
 type MeshTransmissionMaterialType = Omit<
   ThreeElements['meshPhysicalMaterial'],
@@ -435,54 +436,62 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
     const fboBack = useFBO(backsideResolution || resolution)
     const fboMain = useFBO(resolution)
 
-    let oldBg
-    let oldEnvMapIntensity
-    let oldTone
-    let parent
     useFrame((state) => {
       ref.current.time = state.elapsed
       // Render only if the buffer matches the built-in and no transmission sampler is set
-      if (ref.current.buffer === fboMain.texture && !transmissionSampler) {
-        parent = (ref.current as any).__r3f.parent?.object as THREE.Object3D | undefined
+      const material = ref.current
+      if (material.buffer === fboMain.texture && !transmissionSampler) {
+        const parent = (material as any).__r3f.parent?.object as THREE.Mesh | undefined
         if (parent) {
+          const { renderer, scene, camera } = state
           // Save defaults
-          oldTone = state.renderer.toneMapping
-          oldBg = state.scene.background
-          oldEnvMapIntensity = ref.current.envMapIntensity
+          const oldTone = renderer.toneMapping
+          const oldBg = scene.background
+          const oldMaterial = parent.material
+          const {
+            buffer: oldBuffer,
+            thickness: oldThickness,
+            side: oldSide,
+            envMapIntensity: oldEnvMapIntensity,
+          } = material
 
-          // Switch off tonemapping lest it double tone maps
-          // Save the current background and set the HDR as the new BG
-          // Use discardmaterial, the parent will be invisible, but it's shadows will still be cast
-          state.renderer.toneMapping = THREE.NoToneMapping
-          if (background) state.scene.background = background
-          parent.material = discardMaterial
+          try {
+            // Switch off tonemapping lest it double tone maps
+            // Save the current background and set the HDR as the new BG
+            // Use discardmaterial, the parent will be invisible, but it's shadows will still be cast
+            renderer.toneMapping = THREE.NoToneMapping
+            if (background) scene.background = background
+            parent.material = discardMaterial
 
-          if (backside) {
-            // Render into the backside buffer
-            state.renderer.setRenderTarget(fboBack)
-            state.renderer.render(state.scene, state.camera)
-            // And now prepare the material for the main render using the backside buffer
-            parent.material = ref.current
-            parent.material.buffer = fboBack.texture
-            parent.material.thickness = backsideThickness
-            parent.material.side = THREE.BackSide
-            parent.material.envMapIntensity = backsideEnvMapIntensity
+            withRenderTarget(renderer, () => {
+              if (backside) {
+                // Render into the backside buffer
+                renderer.setRenderTarget(fboBack)
+                renderer.render(scene, camera)
+                // And now prepare the material for the main render using the backside buffer
+                parent.material = material as unknown as THREE.Material
+                material.buffer = fboBack.texture
+                material.thickness = backsideThickness
+                material.side = THREE.BackSide
+                material.envMapIntensity = backsideEnvMapIntensity
+              }
+
+              // Render into the main buffer
+              renderer.setRenderTarget(fboMain)
+              renderer.render(scene, camera)
+            })
+          } finally {
+            // Set old state back
+            parent.material = oldMaterial
+            Object.assign(material, {
+              buffer: oldBuffer,
+              thickness: oldThickness,
+              side: oldSide,
+              envMapIntensity: oldEnvMapIntensity,
+            })
+            scene.background = oldBg
+            renderer.toneMapping = oldTone
           }
-
-          // Render into the main buffer
-          state.renderer.setRenderTarget(fboMain)
-          state.renderer.render(state.scene, state.camera)
-
-          parent.material = ref.current
-          parent.material.thickness = thickness
-          parent.material.side = side
-          parent.material.buffer = fboMain.texture
-          parent.material.envMapIntensity = oldEnvMapIntensity
-
-          // Set old state back
-          state.scene.background = oldBg
-          state.renderer.setRenderTarget(null)
-          state.renderer.toneMapping = oldTone
         }
       }
     })

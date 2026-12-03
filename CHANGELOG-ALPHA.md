@@ -193,6 +193,15 @@ stories clean, so it disappears with a Playwright bump.
 **Files changed:** `.storybook/gpuErrors.ts` (new), `.storybook/vitest.setup.ts`,
 `.storybook/Setup.tsx`, `vite.config.mts`
 
+#### Reject colliding generated documentation outputs (#2812)
+
+The docs generator now validates discovered output paths before backing up or writing docs.
+Conflicting components report both source paths and the shared destination, and generation exits
+with a failure status. Watch mode rejects conflicting additions without replacing its tracked map.
+This is a safeguard only; renderer-specific discovery and the shared-page model remain unchanged.
+
+**Files changed:** `scripts/generate-docs.ts`
+
 ### Features
 
 #### Three.js Inspector for R3F v10
@@ -262,15 +271,6 @@ changes with both renderer classes. WebGPURenderer uses its WebGL backend in the
 They run as the `browser` project in `vite.config.mts`, next to the stories (`yarn test:stories`).
 
 **Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`, `vite.config.mts`
-
-#### Reject colliding generated documentation outputs (#2812)
-
-The docs generator now validates discovered output paths before backing up or writing docs.
-Conflicting components report both source paths and the shared destination, and generation exits
-with a failure status. Watch mode rejects conflicting additions without replacing its tracked map.
-This is a safeguard only; renderer-specific discovery and the shared-page model remain unchanged.
-
-**Files changed:** `scripts/generate-docs.ts`, `test/docs-output-collisions.test.mjs`, `package.json`.
 
 #### `Environment` loads gainmap files on WebGPU (#2842)
 

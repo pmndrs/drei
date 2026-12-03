@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest'
 import { Euler, Group, Object3D, Quaternion, Vector3 } from 'three'
 import { damp, damp3, dampE, dampLookAt } from './damp'
 
-// Not wired into `yarn test` yet. Run with a node vitest config that maps the
-// tsconfig aliases (`@utils`, `#three` -> three).
+// Runs under `yarn test:canary` (vitest.config.ts maps `#three` to three).
+// damp.maath.test.ts compares the port against maath frame by frame.
 
 const dt = 1 / 60
 

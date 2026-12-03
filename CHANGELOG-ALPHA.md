@@ -232,6 +232,29 @@ reaches the screen is fully compiled on both renderers. Wrap it in a
 
 ### Fixes
 
+#### Offscreen passes keep the caller's render target; finite and on-demand captures display (#2876, #2884)
+
+- `useDepthBuffer`, `ContactShadows`, `MeshTransmissionMaterial`, `AccumulativeShadows`,
+  `MeshReflectorMaterial`, `Caustics`, `MeshPortalMaterial` and `RenderTexture` (legacy and WebGPU
+  where both exist) no longer end their offscreen passes with `setRenderTarget(null)`. Inside a
+  `View`, `RenderTexture`, `Hud`, cube camera face or effect pass, the rest of the frame now goes
+  to the target, cube face and mip level that were bound, not the canvas. Scene and renderer state
+  they change is put back even when a pass throws.
+- `ContactShadows` keeps the visibility it had instead of forcing `visible = true` after each
+  capture, and on WebGPU no longer leaves the renderer's clear colour white.
+- `RenderTexture` and `RenderCubeTexture` with `frames={1}` (or any finite `frames`) or under
+  `frameloop="demand"` show their latest capture. They used to display the other buffer of a
+  ping-pong pair, so the only capture of `frames={1}` was never shown and demand mode showed the
+  capture one invalidation late. A finite `frames` no longer restarts when the component
+  re-renders. `RenderTexture` now renders into the texture it attaches (one target, no ping-pong);
+  its ref is that texture. `RenderCubeTexture`'s `fbo` is the buffer on display.
+
+Supersedes #2883, #2886, #2887, #2888, #2890, #2891 and #2892 by @gakialter.
+
+**Files changed:** `src/utils/renderState.ts` (new), the components above, the
+`MeshTransmissionMaterial` and WebGPU `BlurPass` docs, render-state stories for `RenderTexture`,
+`RenderCubeTexture` (new) and `Caustics` with `.storybook/renderStateProbe.tsx` (new)
+
 #### `PerspectiveCamera` / `OrthographicCamera`: `frames` survives re-renders; film-into-texture stories
 
 The frame counter for the film-into-texture path was a `let` in the component

@@ -6,7 +6,7 @@
     "implemented": 27,
     "todo": 4,
     "wontPort": 6,
-    "withStory": 106,
+    "withStory": 107,
     "webgpuImplemented": 30,
     "webgpuWithStory": 15,
     "webgpuExercised": 29,
@@ -3398,19 +3398,19 @@
         "external": false,
         "experimental": false
       },
-      "story": false,
+      "story": true,
       "test": true,
       "testAsserts": false,
-      "exercised": false,
+      "exercised": true,
       "docs": false,
       "webgpuIsCopy": false,
       "agnosticButNot": false,
       "coverageByTree": {
         "core": {
-          "story": false,
+          "story": true,
           "test": true,
           "docs": false,
-          "exercised": false
+          "exercised": true
         },
         "legacy": {
           "story": false,

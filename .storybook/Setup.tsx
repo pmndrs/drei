@@ -69,8 +69,8 @@ const OnlyTag: React.FC<OnlyTagProps> = ({ type }) => {
 //* Scheduler Control ==============================
 // Uses R3F v10's scheduler to pause the render loop for visual testing
 
-// Frames to run before freezing. Enough for content that settles over a few frames: double-buffered
-// render textures show the previous frame's capture, and some stories place objects in useFrame.
+// Frames to run before freezing. Enough for content that settles over a few frames: some stories
+// place objects in useFrame.
 // Counted, not timed, so the frozen state does not depend on how fast the machine renders.
 const FRAMES_BEFORE_FREEZE = 30
 

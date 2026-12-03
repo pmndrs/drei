@@ -214,6 +214,18 @@ This is a safeguard only; renderer-specific discovery and the shared-page model 
 
 **Files changed:** `scripts/generate-docs.ts`
 
+#### WebGL-only legacy stories are limited to the legacy renderer (#2843)
+
+Seven legacy story files rendered WebGL-only components (GLSL materials, `onBeforeCompile`) on the
+WebGPU renderer. Whole-file WebGL stories (AccumulativeShadows, ContactShadows, ShadowAlpha, Stars)
+are now tagged `legacyOnly` and pass `limitedTo="legacy"` to `<Setup>`; Stars drops its `dual` tag,
+since the WebGPU Stars was removed. In mixed files only the story that imports the legacy component
+directly (MeshDistortMaterial and MeshWobbleMaterial `Ref`, SpotLight `Shadows`) is limited, through
+`parameters.limitedTo`.
+
+**Files changed:** stories for AccumulativeShadows, ContactShadows, MeshDistortMaterial,
+MeshWobbleMaterial, ShadowAlpha, SpotLight and Stars in `src/legacy/`
+
 ### Features
 
 #### Three.js Inspector for R3F v10

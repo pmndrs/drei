@@ -2,8 +2,9 @@
 // Renders children to a texture that can be used on other materials.
 // Uses RenderTarget from #drei-platform for WebGL/WebGPU compatibility.
 //
-// NOTE: Uses double buffering (ping-pong) for WebGPU compatibility.
-// WebGPU doesn't allow a texture to be written and read in the same command buffer submission.
+// NOTE: One target, no ping-pong. The capture is its own render pass and runs before the consumer
+// renders, so the texture is never written and sampled in the same pass (WebGPU's actual rule).
+// A portal whose own contents sample this texture would be a feedback loop either way.
 //
 // BUG WORKAROUND: We pass vScene explicitly because createPortal doesn't correctly set
 // state.scene in useFrame. This is an R3F bug that should be reported.
@@ -14,6 +15,7 @@ import { createPortal, ThreeElements } from '@react-three/fiber'
 import { useFrame, useThree } from '@react-three/fiber/extension'
 import { ForwardRefComponent } from '@utils/ts-utils'
 import { RenderTarget } from '#drei-platform'
+import { withRenderTarget } from '@utils/renderState'
 
 //* Types ==============================
 
@@ -66,13 +68,9 @@ export const RenderTexture: ForwardRefComponent<RenderTextureProps, THREE.Textur
     const fboWidth = (width || size.width) * viewport.dpr
     const fboHeight = (height || size.height) * viewport.dpr
 
-    // Double buffer FBOs for WebGPU compatibility
-    const fboRef = React.useRef<{ a: InstanceType<typeof RenderTarget>; b: InstanceType<typeof RenderTarget> } | null>(
-      null
-    )
-
+    const fboRef = React.useRef<InstanceType<typeof RenderTarget> | null>(null)
     if (!fboRef.current) {
-      const settings = {
+      fboRef.current = new RenderTarget(fboWidth, fboHeight, {
         minFilter: THREE.LinearFilter,
         magFilter: THREE.LinearFilter,
         type: THREE.HalfFloatType,
@@ -80,47 +78,31 @@ export const RenderTexture: ForwardRefComponent<RenderTextureProps, THREE.Textur
         stencilBuffer,
         depthBuffer,
         generateMipmaps,
-      }
-      fboRef.current = {
-        a: new RenderTarget(fboWidth, fboHeight, settings),
-        b: new RenderTarget(fboWidth, fboHeight, settings),
-      }
+      })
     }
-
-    const fboA = fboRef.current.a
-    const fboB = fboRef.current.b
+    const fbo = fboRef.current
 
     // WebGPU textures need flipY = false (they're not flipped like WebGL)
     React.useLayoutEffect(() => {
-      const needsFlip = !isLegacy
-      ;(fboA.texture as THREE.Texture).flipY = !needsFlip
-      ;(fboB.texture as THREE.Texture).flipY = !needsFlip
-    }, [fboA, fboB, isLegacy])
+      ;(fbo.texture as THREE.Texture).flipY = isLegacy
+    }, [fbo, isLegacy])
 
     React.useLayoutEffect(() => {
-      fboA.setSize(fboWidth, fboHeight)
-      fboB.setSize(fboWidth, fboHeight)
-    }, [fboA, fboB, fboWidth, fboHeight])
+      fbo.setSize(fboWidth, fboHeight)
+    }, [fbo, fboWidth, fboHeight])
 
     React.useEffect(() => {
       return () => {
-        if (fboRef.current) {
-          fboRef.current.a.dispose()
-          fboRef.current.b.dispose()
-          fboRef.current = null
-        }
+        fboRef.current?.dispose()
+        fboRef.current = null
       }
     }, [])
-
-    // Track which buffer to display (0 = A, 1 = B)
-    const readBufferIndex = React.useRef(0)
-    const displayTextureRef = React.useRef<THREE.Texture>(fboA.texture as THREE.Texture)
 
     const [vScene] = React.useState(() => new THREE.Scene())
 
     const uvCompute = React.useCallback(
       (event: any, state: any, previous: any) => {
-        let parent = (fboA.texture as any)?.__r3f?.parent?.object
+        let parent = (fbo.texture as any)?.__r3f?.parent?.object
         while (parent && !(parent instanceof THREE.Object3D)) {
           parent = parent.__r3f?.parent?.object
         }
@@ -135,29 +117,22 @@ export const RenderTexture: ForwardRefComponent<RenderTextureProps, THREE.Textur
         if (!uv) return false
         state.raycaster.setFromCamera(state.pointer.set(uv.x * 2 - 1, uv.y * 2 - 1), state.camera)
       },
-      [fboA]
+      [fbo]
     )
 
-    React.useImperativeHandle(forwardRef, () => displayTextureRef.current, [])
+    React.useImperativeHandle(forwardRef, () => fbo.texture as THREE.Texture, [fbo])
 
     return (
       <>
         {createPortal(
-          <Container
-            renderPriority={renderPriority}
-            frames={frames}
-            fboA={fboA}
-            fboB={fboB}
-            readBufferIndex={readBufferIndex}
-            displayTextureRef={displayTextureRef}
-          >
+          <Container renderPriority={renderPriority} frames={frames} fbo={fbo}>
             {children}
             <group onPointerOver={() => null} />
           </Container>,
           vScene,
           { events: { compute: compute || uvCompute, priority: eventPriority } }
         )}
-        {React.createElement('primitive', { object: fboA.texture, ...props })}
+        {React.createElement('primitive', { object: fbo.texture, ...props })}
       </>
     )
   }
@@ -171,64 +146,48 @@ function Container({
   frames,
   renderPriority,
   children,
-  fboA,
-  fboB,
-  readBufferIndex,
-  displayTextureRef,
+  fbo,
 }: {
   frames: number
   renderPriority: number
   children: React.ReactNode
-  fboA: InstanceType<typeof RenderTarget>
-  fboB: InstanceType<typeof RenderTarget>
-  readBufferIndex: React.MutableRefObject<number>
-  displayTextureRef: React.MutableRefObject<THREE.Texture>
+  fbo: InstanceType<typeof RenderTarget>
 }) {
   // Get portal state from useThree (works correctly, unlike useFrame's state)
-  const { scene: portalScene, camera: portalCamera, rootScene } = useThree()
+  const { scene: portalScene, camera: portalCamera } = useThree()
 
-  let count = 0
-  let oldAutoClear: boolean
-  let oldXrEnabled: boolean
-  let oldRenderTarget: THREE.RenderTarget | null
-  let oldIsPresenting: boolean
+  // A ref, not a body-level `let`: a re-render must not restart a finite `frames` (#2884)
+  const count = React.useRef(0)
 
   useFrame(
     (state) => {
-      if (frames === Infinity || count < frames) {
-        // Double buffer: swap which FBO we read from vs write to
-        const readFbo = readBufferIndex.current === 0 ? fboA : fboB
-        const writeFbo = readBufferIndex.current === 0 ? fboB : fboA
-
-        // Update display texture reference
-        displayTextureRef.current = readFbo.texture as THREE.Texture
-
+      if (frames === Infinity || count.current < frames) {
+        const { renderer } = state
         // Save state
-        oldAutoClear = state.renderer.autoClear
-        oldXrEnabled = state.renderer.xr.enabled
-        oldRenderTarget = state.renderer.getRenderTarget()
-        oldIsPresenting = state.renderer.xr.isPresenting
+        const oldAutoClear = renderer.autoClear
+        const oldXrEnabled = renderer.xr.enabled
+        const oldIsPresenting = renderer.xr.isPresenting
 
-        // Render portal scene to write buffer
+        // Render portal scene into the texture
         // Using portalScene/portalCamera from useThree (useFrame state has scheduler bug)
-        state.renderer.autoClear = true
-        state.renderer.xr.enabled = false
+        renderer.autoClear = true
+        renderer.xr.enabled = false
         // three types WebGPU's XRManager.isPresenting readonly, but it is a plain
         // writable field in both builds — three itself save/restores it this way.
-        ;(state.renderer.xr as { isPresenting: boolean }).isPresenting = false
-        state.renderer.setRenderTarget(writeFbo as THREE.WebGLRenderTarget)
-        state.renderer.render(portalScene, portalCamera)
-        state.renderer.setRenderTarget(oldRenderTarget as THREE.WebGLRenderTarget | null)
+        ;(renderer.xr as { isPresenting: boolean }).isPresenting = false
+        try {
+          withRenderTarget(renderer, () => {
+            renderer.setRenderTarget(fbo as THREE.WebGLRenderTarget)
+            renderer.render(portalScene, portalCamera)
+          })
+        } finally {
+          // Restore state
+          renderer.autoClear = oldAutoClear
+          renderer.xr.enabled = oldXrEnabled
+          ;(renderer.xr as { isPresenting: boolean }).isPresenting = oldIsPresenting
+        }
 
-        // Restore state
-        state.renderer.autoClear = oldAutoClear
-        state.renderer.xr.enabled = oldXrEnabled
-        ;(state.renderer.xr as { isPresenting: boolean }).isPresenting = oldIsPresenting
-
-        // Swap buffers for next frame
-        readBufferIndex.current = readBufferIndex.current === 0 ? 1 : 0
-
-        count++
+        count.current++
       }
     },
     { phase: renderPriority > 0 ? 'render' : 'update', priority: -renderPriority }

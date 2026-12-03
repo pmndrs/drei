@@ -17,6 +17,7 @@ import { extend, ThreeElements, ThreeElement, useFrame, useThree } from '@react-
 import { BlurPass } from '@legacy/Materials/BlurPass'
 import { MeshReflectorMaterial as MeshReflectorMaterialImpl } from './MeshReflectorMaterialClass'
 import { ForwardRefComponent } from '@utils/ts-utils'
+import { withRenderTarget } from '@utils/renderState'
 
 declare module '@react-three/fiber/legacy' {
   interface ThreeElements {
@@ -210,21 +211,26 @@ export const MeshReflectorMaterial: ForwardRefComponent<MeshReflectorMaterialPro
         // For now, skip reflection rendering during active VR session to avoid blocking XR initialization
         if (renderer.xr.isPresenting) return
 
-        parent.visible = false
+        const currentVisible = parent.visible
         const currentXrEnabled = renderer.xr.enabled
         const currentShadowAutoUpdate = renderer.shadowMap.autoUpdate
-        beforeRender()
-        renderer.xr.enabled = false
-        renderer.shadowMap.autoUpdate = false
-        renderer.setRenderTarget(fbo1)
-        renderer.state.buffers.depth.setMask(true)
-        if (!renderer.autoClear) renderer.clear()
-        renderer.render(scene, virtualCamera)
-        if (hasBlur) blurpass.render(renderer, fbo1, fbo2)
-        renderer.xr.enabled = currentXrEnabled
-        renderer.shadowMap.autoUpdate = currentShadowAutoUpdate
-        parent.visible = true
-        renderer.setRenderTarget(null)
+        try {
+          parent.visible = false
+          beforeRender()
+          renderer.xr.enabled = false
+          renderer.shadowMap.autoUpdate = false
+          withRenderTarget(renderer, () => {
+            renderer.setRenderTarget(fbo1)
+            renderer.state.buffers.depth.setMask(true)
+            if (!renderer.autoClear) renderer.clear()
+            renderer.render(scene, virtualCamera)
+            if (hasBlur) blurpass.render(renderer, fbo1, fbo2)
+          })
+        } finally {
+          renderer.xr.enabled = currentXrEnabled
+          renderer.shadowMap.autoUpdate = currentShadowAutoUpdate
+          parent.visible = currentVisible
+        }
       })
 
       return (

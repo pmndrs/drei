@@ -2,6 +2,7 @@ import { DepthTexture, DepthFormat, UnsignedShortType, type WebGLRenderTarget } 
 import * as React from 'react'
 import { useThree, useFrame } from '@react-three/fiber/extension'
 import { useFBO } from '@core/Portal/Fbo'
+import { withRenderTarget } from '@utils/renderState'
 
 function useDepthBuffer({ size = 256, frames = Infinity }: { size?: number; frames?: number } = {}) {
   const dpr = useThree((state) => state.viewport.dpr)
@@ -20,10 +21,11 @@ function useDepthBuffer({ size = 256, frames = Infinity }: { size?: number; fram
   const depthFBO = useFBO(w, h, depthConfig)
   useFrame((state) => {
     if (frames === Infinity || count < frames) {
-      // Type-only cast: the renderer union's setRenderTarget only accepts WebGLRenderTarget
-      state.renderer.setRenderTarget(depthFBO as WebGLRenderTarget)
-      state.renderer.render(state.scene, state.camera)
-      state.renderer.setRenderTarget(null)
+      withRenderTarget(state.renderer, () => {
+        // Type-only cast: the renderer union's setRenderTarget only accepts WebGLRenderTarget
+        state.renderer.setRenderTarget(depthFBO as WebGLRenderTarget)
+        state.renderer.render(state.scene, state.camera)
+      })
       count++
     }
   })

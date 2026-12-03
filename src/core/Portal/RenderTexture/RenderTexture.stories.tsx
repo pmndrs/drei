@@ -6,6 +6,7 @@ import { ThreeElements, useFrame } from '@react-three/fiber'
 import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup } from '@sb/Setup'
+import { createRenderStateProbe } from '@sb/renderStateProbe'
 
 import { RenderTexture, OrbitControls, PerspectiveCamera } from 'drei'
 
@@ -14,7 +15,13 @@ export default {
   component: RenderTexture,
   decorators: [
     (Story, context) => (
-      <Setup renderer={context.globals.renderer} cameraPosition={new Vector3(0, 0, 5)} controls={false} lights={false}>
+      <Setup
+        renderer={context.globals.renderer}
+        cameraPosition={new Vector3(0, 0, 5)}
+        controls={false}
+        lights={false}
+        frameloop={context.parameters.frameloop}
+      >
         <Story />
       </Setup>
     ),
@@ -95,4 +102,50 @@ function RenderTextureScene() {
 export const RenderTextureSt = {
   render: () => <RenderTextureScene />,
   name: 'Default',
+} satisfies Story
+
+//* Render state ==============================
+// A capture keeps the caller's render target (#2876), and the texture on display is the one the
+// capture wrote, also with `frames={1}` or `frameloop="demand"` (#2884).
+
+type Captured = { mesh?: THREE.Mesh | null; ref?: THREE.Texture | null }
+
+function capturedPlane(frames?: number) {
+  const probe = createRenderStateProbe()
+  const captured: Captured = {}
+  return {
+    render: () => (
+      <mesh ref={(mesh) => void (captured.mesh = mesh)}>
+        <planeGeometry args={[2, 2]} />
+        <meshBasicMaterial>
+          <RenderTexture ref={(texture) => void (captured.ref = texture)} attach="map" frames={frames}>
+            <color attach="background" args={['red']} />
+          </RenderTexture>
+        </meshBasicMaterial>
+        <probe.Probe />
+      </mesh>
+    ),
+    // `frameCount` more frames after the first (none in demand mode: nothing asks for another)
+    check: async (frameCount: number) => {
+      await probe.frame(frameCount)
+      const map = (captured.mesh?.material as THREE.MeshBasicMaterial | undefined)?.map
+      if (!map || map !== captured.ref) throw new Error('The forwarded ref is not the texture the material samples')
+      await probe.expectRed(map, 'RenderTexture')
+    },
+  }
+}
+
+const finite = capturedPlane(1)
+export const RenderStateFrames = {
+  name: 'Render state: frames={1}',
+  render: finite.render,
+  play: () => finite.check(3),
+} satisfies Story
+
+const demand = capturedPlane()
+export const RenderStateDemand = {
+  name: 'Render state: frameloop="demand"',
+  parameters: { frameloop: 'demand' },
+  render: demand.render,
+  play: () => demand.check(0),
 } satisfies Story

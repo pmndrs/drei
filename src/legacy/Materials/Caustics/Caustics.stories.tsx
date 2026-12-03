@@ -4,6 +4,7 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup, shouldFreezeAnimations } from '@sb/Setup'
 import { PlatformSwitch } from '@sb/components/PlatformSwitch'
+import { createRenderStateProbe } from '@sb/renderStateProbe'
 import { useGLTF, Environment, OrbitControls } from 'drei'
 import { Caustics, CausticsProps } from './Caustics'
 import { Caustics as CausticsWebGPU } from '../../../webgpu/Effects/Caustics/Caustics'
@@ -108,4 +109,60 @@ export const CausticsSt = {
   },
   render: (args) => <CausticsScene {...args} />,
   name: 'Default',
+} satisfies Story
+
+//* Render state ==============================
+// The capture keeps the caller's render target (#2876), and turning `causticsOnly` off shows the
+// models again: the capture must not restore the hidden state the previous capture left.
+
+function causticsOnlyToggle() {
+  const probe = createRenderStateProbe()
+  let box: THREE.Mesh | null = null
+  let setCausticsOnly: (value: boolean) => void = () => {}
+
+  function Scene() {
+    const [causticsOnly, set] = React.useState(false)
+    setCausticsOnly = set
+    const props = { causticsOnly, frames: 1, resolution: 256, lightSource: [5, 5, 5] as [number, number, number] }
+    const model = (
+      <mesh ref={(m) => void (box = m)}>
+        <boxGeometry />
+        <meshStandardMaterial />
+      </mesh>
+    )
+    return (
+      <>
+        <PlatformSwitch
+          legacy={<Caustics {...props}>{model}</Caustics>}
+          webgpu={<CausticsWebGPU {...props}>{model}</CausticsWebGPU>}
+        />
+        <probe.Probe />
+      </>
+    )
+  }
+
+  async function expectShown(shown: boolean) {
+    await probe.frame(3)
+    let visible = !!box
+    for (let o: THREE.Object3D | null = box; o; o = o.parent) visible &&= o.visible
+    if (visible !== shown) throw new Error(`causticsOnly=${!shown}: the models are ${visible ? 'shown' : 'hidden'}`)
+  }
+
+  return {
+    render: () => <Scene />,
+    play: async () => {
+      await expectShown(true)
+      setCausticsOnly(true)
+      await expectShown(false)
+      setCausticsOnly(false)
+      await expectShown(true)
+    },
+  }
+}
+
+const toggle = causticsOnlyToggle()
+export const RenderStateCausticsOnly = {
+  name: 'Render state: causticsOnly toggle',
+  render: toggle.render,
+  play: toggle.play,
 } satisfies Story

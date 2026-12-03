@@ -193,6 +193,18 @@ stories clean, so it disappears with a Playwright bump.
 **Files changed:** `.storybook/gpuErrors.ts` (new), `.storybook/vitest.setup.ts`,
 `.storybook/Setup.tsx`, `vite.config.mts`
 
+#### Playwright bumped; WebGPU error allowlist removed (#2844)
+
+`@playwright/test` goes from `^1.45.2` to `^1.63.0`, so the story run uses a Chromium whose Dawn
+parses three's `@interpolate(flat, either)` mipmap WGSL. The allowlist for that parse error and its
+cascade is gone from `.storybook/gpuErrors.ts`: with `DREI_STRICT_GPU=1` any uncaptured WebGPU error
+now fails the story. The parity test also runs again: it resolves `__dirname` under ESM, opens
+`iframe` instead of `iframe.html`, finds the canvas under `#storybook-root`, and skips docs entries
+and stories tagged `legacyOnly` or `webgpuOnly`.
+
+**Files changed:** `package.json`, `yarn.lock`, `.storybook/gpuErrors.ts`,
+`.storybook/vitest.setup.ts`, `test/parity/platform-parity.test.ts`
+
 #### Reject colliding generated documentation outputs (#2812)
 
 The docs generator now validates discovered output paths before backing up or writing docs.

@@ -32,9 +32,11 @@ Or, by passing a texture to `buffer` manually, for instance using useFBO.
 ```jsx
 const buffer = useFBO()
 useFrame((state) => {
+  // Put back whatever was bound (a View, RenderTexture or effect pass), not always the canvas
+  const previous = state.renderer.getRenderTarget()
   state.renderer.setRenderTarget(buffer)
   state.renderer.render(state.scene, state.camera)
-  state.renderer.setRenderTarget(null)
+  state.renderer.setRenderTarget(previous)
 })
 return (
   <>

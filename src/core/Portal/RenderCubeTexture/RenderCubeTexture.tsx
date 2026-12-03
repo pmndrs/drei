@@ -2,8 +2,10 @@
 // Renders children to a cube texture for environment maps.
 // Contents run in a portal - isolated scene with own events/environment.
 //
-// NOTE: Uses double buffering (ping-pong) for WebGPU compatibility.
-// WebGPU doesn't allow a texture to be written and read in the same command buffer submission.
+// NOTE: Uses double buffering (ping-pong) for WebGPU compatibility: a capture writes one buffer
+// while the material still holds the other, so a consumer inside the captured scene (a reflective
+// object in its own environment) never samples the cube it is being rendered into. The buffer just
+// written is published before the consumer renders, so every capture shows the frame it happens.
 //
 // BUG WORKAROUND: We get portalScene from useThree() because createPortal doesn't
 // correctly set state.scene in useFrame. This is an R3F bug that should be reported.
@@ -55,7 +57,7 @@ type CubeRenderTargetPair = {
 
 export type RenderCubeTextureApi = {
   scene: THREE.Scene
-  /** The currently active (read) FBO */
+  /** The FBO on display: the one the last capture wrote */
   fbo: CubeRenderTarget
   /** The cube camera */
   camera: THREE.CubeCamera
@@ -141,7 +143,7 @@ export const RenderCubeTexture: ForwardRefComponent<RenderCubeTextureProps, Rend
       const fboB = fboRef.current!.b
       const camera = cameraRef.current!
 
-      // Track which buffer to display (0 = A, 1 = B)
+      // Which buffer is displayed (0 = A, 1 = B): the last one written
       const readBufferIndex = React.useRef(0)
       const displayTextureRef = React.useRef<THREE.CubeTexture>(fboA.texture)
 
@@ -181,7 +183,7 @@ export const RenderCubeTexture: ForwardRefComponent<RenderCubeTextureProps, Rend
 
       const [vScene] = React.useState(() => new THREE.Scene())
 
-      // Expose the currently active (read) FBO and the single camera
+      // Expose the currently displayed FBO and the single camera
       React.useImperativeHandle(
         forwardRef,
         () => ({
@@ -274,7 +276,7 @@ function DynamicTexture({
     () => {
       if (!materialRef.current) return
 
-      // Get the current read texture (the one NOT being rendered to)
+      // The buffer the last capture wrote
       const readTexture = displayTextureRef.current
 
       // Update material's texture
@@ -317,28 +319,29 @@ function Container({
   // Get portal state from useThree (works correctly, unlike useFrame's state)
   const { scene: portalScene } = useThree()
 
-  let count = 0
+  // A ref, not a body-level `let`: a re-render must not restart a finite `frames` (#2884)
+  const count = React.useRef(0)
   useFrame(
     (state) => {
-      if (frames === Infinity || count < frames) {
-        // Double buffer: determine read/write FBOs
-        const readFbo = readBufferIndex.current === 0 ? fboA : fboB
+      if (frames === Infinity || count.current < frames) {
+        // Double buffer: write the buffer that is not on display
         const writeFbo = readBufferIndex.current === 0 ? fboB : fboA
-
-        // Update display texture reference (read from previous frame's render)
-        displayTextureRef.current = readFbo.texture
 
         // Swap camera's render target to the write buffer
         // CubeCamera internally uses this.renderTarget for its 6 face renders
         ;(camera as any).renderTarget = writeFbo
 
-        // Render to write buffer using portalScene from useThree (useFrame state has scheduler bug)
+        // Render to write buffer using portalScene from useThree (useFrame state has scheduler bug).
+        // CubeCamera.update restores the caller's target, face and mip level itself.
         camera.update(state.renderer, portalScene)
 
-        // Swap buffers for next frame
+        // Publish the buffer just written; DynamicTexture hands it to the material before the
+        // consumer renders. Showing the other buffer lagged a frame: with frames={1} or
+        // frameloop="demand" the only capture was never displayed (#2884).
         readBufferIndex.current = readBufferIndex.current === 0 ? 1 : 0
+        displayTextureRef.current = writeFbo.texture
 
-        count++
+        count.current++
       }
     },
     // Capture after scene/camera updates without taking over the main render.

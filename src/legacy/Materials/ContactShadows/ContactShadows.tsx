@@ -7,6 +7,7 @@ import { ThreeElements, useFrame, useThree } from '@react-three/fiber/legacy'
 import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurShader.js'
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js'
 import { ForwardRefComponent } from '@utils/ts-utils'
+import { withRenderTarget } from '@utils/renderState'
 
 export type ContactShadowsProps = Omit<ThreeElements['group'], 'ref' | 'scale'> & {
   opacity?: number
@@ -141,29 +142,31 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
     }
 
     let count = 0
-    let initialBackground: THREE.Color | THREE.Texture | null
-    let initialOverrideMaterial: THREE.Material | null
     useFrame(() => {
       if (shadowCamera.current && (frames === Infinity || count < frames)) {
         count++
 
-        initialBackground = scene.background
-        initialOverrideMaterial = scene.overrideMaterial
+        const initialBackground = scene.background
+        const initialOverrideMaterial = scene.overrideMaterial
+        const initialVisible = ref.current.visible
+        try {
+          ref.current.visible = false
+          scene.background = null
+          scene.overrideMaterial = depthMaterial
 
-        ref.current.visible = false
-        scene.background = null
-        scene.overrideMaterial = depthMaterial
+          withRenderTarget(renderer, () => {
+            renderer.setRenderTarget(renderTarget)
+            renderer.render(scene, shadowCamera.current!)
 
-        renderer.setRenderTarget(renderTarget)
-        renderer.render(scene, shadowCamera.current)
-
-        blurShadows(blur)
-        if (smooth) blurShadows(blur * 0.4)
-        renderer.setRenderTarget(null)
-
-        ref.current.visible = true
-        scene.overrideMaterial = initialOverrideMaterial
-        scene.background = initialBackground
+            blurShadows(blur)
+            if (smooth) blurShadows(blur * 0.4)
+          })
+        } finally {
+          // The previous visibility, not `true`: a hidden <ContactShadows visible={false}> stays hidden.
+          ref.current.visible = initialVisible
+          scene.overrideMaterial = initialOverrideMaterial
+          scene.background = initialBackground
+        }
       }
     })
 

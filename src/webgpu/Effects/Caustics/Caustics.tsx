@@ -36,6 +36,7 @@ import { useFBO } from '@core/Portal/Fbo'
 import { useHelper } from '@core/Gizmos/useHelper'
 import { Edges } from '@core/Geometry/Edges'
 import { ForwardRefComponent } from '@utils/ts-utils'
+import { withRenderTarget } from '@utils/renderState'
 import { withUniforms } from '@utils/withUniforms'
 
 //* Types ==============================
@@ -547,47 +548,48 @@ export const Caustics: ForwardRefComponent<CausticsProps, THREE.Group> = /* @__P
         causticsMaterial.worldRadius = worldRadius
 
         // Enable scene for rendering
-        scene.current.visible = true
+        try {
+          scene.current.visible = true
+          withRenderTarget(renderer, () => {
+            // Render front face normals
+            renderer.setRenderTarget(normalTarget)
+            renderer.clear()
+            scene.current.overrideMaterial = normalMat
+            renderer.render(scene.current, camera.current)
 
-        // Render front face normals
-        renderer.setRenderTarget(normalTarget)
-        renderer.clear()
-        scene.current.overrideMaterial = normalMat
-        renderer.render(scene.current, camera.current)
+            // Render back face normals (if enabled)
+            renderer.setRenderTarget(normalTargetB)
+            renderer.clear()
+            if (backside) {
+              scene.current.overrideMaterial = normalMatB
+              renderer.render(scene.current, camera.current)
+            }
+            scene.current.overrideMaterial = null
 
-        // Render back face normals (if enabled)
-        renderer.setRenderTarget(normalTargetB)
-        renderer.clear()
-        if (backside) {
-          scene.current.overrideMaterial = normalMatB
-          renderer.render(scene.current, camera.current)
+            // Render front face caustics
+            causticsMaterial.ior = ior
+            plane.current.material.lightProjMatrix = camera.current.projectionMatrix
+            plane.current.material.lightViewMatrix = camera.current.matrixWorldInverse
+            causticsMaterial.normalTexture = normalTarget.texture
+            causticsMaterial.depthTexture = normalTarget.depthTexture!
+            renderer.setRenderTarget(causticsTarget)
+            renderer.clear()
+            causticsQuad.render(renderer)
+
+            // Render back face caustics (if enabled)
+            causticsMaterial.ior = backsideIOR
+            causticsMaterial.normalTexture = normalTargetB.texture
+            causticsMaterial.depthTexture = normalTargetB.depthTexture!
+            renderer.setRenderTarget(causticsTargetB)
+            renderer.clear()
+            if (backside) causticsQuad.render(renderer)
+          })
+        } finally {
+          scene.current.overrideMaterial = null
+          // Not the previous visibility: only causticsOnly ever hides the internal scene, so restoring
+          // what the last capture left would keep the models hidden after causticsOnly turns off.
+          scene.current.visible = !causticsOnly
         }
-
-        scene.current.overrideMaterial = null
-
-        // Render front face caustics
-        causticsMaterial.ior = ior
-        plane.current.material.lightProjMatrix = camera.current.projectionMatrix
-        plane.current.material.lightViewMatrix = camera.current.matrixWorldInverse
-        causticsMaterial.normalTexture = normalTarget.texture
-        causticsMaterial.depthTexture = normalTarget.depthTexture!
-        renderer.setRenderTarget(causticsTarget)
-        renderer.clear()
-        causticsQuad.render(renderer)
-
-        // Render back face caustics (if enabled)
-        causticsMaterial.ior = backsideIOR
-        causticsMaterial.normalTexture = normalTargetB.texture
-        causticsMaterial.depthTexture = normalTargetB.depthTexture!
-        renderer.setRenderTarget(causticsTargetB)
-        renderer.clear()
-        if (backside) causticsQuad.render(renderer)
-
-        // Reset render target
-        renderer.setRenderTarget(null)
-
-        // Hide scene if only showing caustics
-        if (causticsOnly) scene.current.visible = false
       }
     })
 

@@ -96,6 +96,36 @@ aliases `#three-addons` to the WebGL file whichever renderer is selected.
 `src/core/Staging/Sky/Sky.stories.tsx`, `src/core/Staging/Sky/Sky.docs.mdx`,
 `src/utils/three-addons.ts`, `src/utils/three-addons-webgpu.ts`
 
+#### drei depends on `math` instead of the deprecated `maath` (#2874)
+
+[`math`](https://github.com/pmndrs/math) 0.1.0 replaces `maath`, by @smeng9. What users can notice:
+
+- drei no longer installs `maath`. An app that imports `maath` without listing it in its own
+  `package.json` has to add it.
+- `math` has no counterpart to maath's `easing.damp` family (`maxSpeed`, `eps`, the "still moving"
+  return value, the Vector3/Euler/Quaternion/lookAt variants; tracked in pmndrs/math#94), so drei
+  keeps an internal port on top of `math`'s `spring.damp`. `ScrollControls`, `PresentationControls`,
+  `MotionPathControls` and `FaceControls` keep their props and defaults. The spring is now solved
+  exactly where maath approximated the exponential, so damped values differ slightly: by at most
+  1.2e-3 × the distance travelled at 30 fps and up with a damping of 0.1 s or more, about 2e-3 ×
+  while `maxSpeed` limits the motion, and more on long frames (8.6e-2 × with 250 ms frames at 0.1 s).
+  Motion settles, and stops invalidating under `frameloop="demand"`, on the same frame as before
+  or one frame apart (usually earlier), and up to four frames apart around 250 ms frames.
+- drei no longer writes a `__damp` field onto what it damps (`useScroll()` state, the camera or
+  object of `MotionPathControls`). If your code also damps one of those with maath's `easing`, the
+  two no longer share a velocity.
+- `math` has no `RoundedPlaneGeometry`; the `Image` docs now define a small one on `ShapeGeometry`.
+
+**Files changed:** `package.json`, `yarn.lock`, `src/utils/damp.ts` (new), `src/utils/damp.test.ts`
+(new), `src/utils/damp.maath.test.ts` (new), `src/utils/damp.maath-reference.json` (new),
+`vitest.config.ts`, `src/core/Controls/ScrollControls/ScrollControls.tsx`,
+`src/core/Controls/MotionPathControls/MotionPathControls.tsx`,
+`src/core/Controls/PresentationControls/PresentationControls.tsx`,
+`src/external/Controls/FaceControls/FaceControls.tsx`, `FaceControls.stories.tsx`,
+`Points.stories.tsx`, `Instances.stories.tsx`, `src/legacy/Materials/Image/Image.docs.mdx`,
+`docs/abstractions/image.mdx`, `examples/package.json`, `examples/yarn.lock`,
+`examples/src/demos/core/controls/FaceControls.tsx`
+
 ### Internal
 
 #### Chromatic captures stories instead of timing out
@@ -143,45 +173,6 @@ WebGL, the WebGPU Grid story pins itself to WebGPU, and Points/ScreenQuad stoppe
 `src/core/Geometry/{CatmullRomLine,CubicBezierLine,QuadraticBezierLine}`, `src/external/Geometry/Splat`,
 stories (Sky, Grid, Points, ScreenQuad, Fbo, MeshPortalMaterial), Stage / Inspector / useGLTF /
 MeshTransmissionMaterial docs
-
-#### `maath` replaced by `math`
-
-`pmndrs/maath` was renamed to [`pmndrs/math`](https://github.com/pmndrs/math)
-and is published on npm as `math`, so drei now depends on `math` instead of
-`maath`.
-
-`math` keeps maath's critically damped curve as `spring.damp` from `math/time`.
-It has no `maxSpeed` clamp, `eps` snap, "still moving" return value, or
-Vector3/Euler/Quaternion/lookAt variants, all of which drei's controls rely on.
-`ScrollControls` and `MotionPathControls` expose `maxSpeed` and `eps` as props,
-and `PresentationControls` uses the return value to decide when to
-`invalidate()`. The new internal `src/utils/damp.ts` ports maath's `damp`,
-`dampAngle`, `damp3`, `dampE`, `dampQ` and `dampLookAt` on top of
-`spring.damp`. The output differs from maath by at most about 1e-3 because
-`math` solves the exponential exactly instead of approximating it, and settles
-on the same frame. `misc.repeat`/`misc.clamp` come from `math` directly.
-
-The stories and the FaceControls example now use `math` directly. The Points
-story's buffer helpers are small loops over `vec3.transformQuat` and `lerp`.
-maath's `RoundedPlaneGeometry` has no counterpart in `math`, so the `Image` docs
-now define a small `RoundedPlaneGeometry` on top of three's `ShapeGeometry`. It
-draws the outline in the unit square so the UVs run 0 to 1, and sets
-`parameters.width/height`, which `Image` reads to size the texture on a custom
-geometry. The usage, `<roundedPlaneGeometry args={[1, 2, 0.15]} />`, is
-unchanged.
-
-**Files changed:** `package.json`, `yarn.lock`, `src/utils/damp.ts` (new),
-`src/utils/damp.test.ts` (new),
-`src/core/Controls/ScrollControls/ScrollControls.tsx`,
-`src/core/Controls/MotionPathControls/MotionPathControls.tsx`,
-`src/core/Controls/PresentationControls/PresentationControls.tsx`,
-`src/external/Controls/FaceControls/FaceControls.tsx`,
-`src/external/Controls/FaceControls/FaceControls.stories.tsx`,
-`src/core/Geometry/Points/Points.stories.tsx`,
-`src/core/Helpers/Instances/Instances.stories.tsx`,
-`src/legacy/Materials/Image/Image.docs.mdx`, `docs/abstractions/image.mdx`,
-`examples/package.json`, `examples/yarn.lock`,
-`examples/src/demos/core/controls/FaceControls.tsx`, `.github/dependabot.yml`
 
 #### The component audit gives the same answer on Linux and macOS
 

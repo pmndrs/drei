@@ -1,9 +1,13 @@
 import * as React from 'react'
 import { Vector3 } from 'three'
-import { Canvas, CanvasProps, useThree } from '@react-three/fiber'
+import { useFrame, useThree } from '@react-three/fiber/extension'
 
 import { OrbitControls } from 'drei'
 import { getTestEnvironment } from './testing'
+import { attachGpuErrorCapture, expectGpuRoot } from './gpuErrors'
+import { SwitchCanvas, SwitchCanvasProps } from './components/PlatformSwitch'
+
+export { SwitchCanvas } from './components/PlatformSwitch'
 
 //* Types ==============================
 
@@ -11,13 +15,8 @@ type OnlyTagProps = {
   type: 'legacy' | 'webgpu' | null
 }
 
-type SwitchCanvasProps = React.ComponentProps<typeof Canvas> & {
-  asLegacy?: boolean
-  rendererParams?: React.ComponentProps<typeof Canvas>['renderer']
-}
-
 type SetupProps = React.PropsWithChildren<
-  CanvasProps & {
+  Omit<SwitchCanvasProps, 'asLegacy'> & {
     cameraFov?: number
     cameraPosition?: Vector3
     controls?: boolean
@@ -25,7 +24,6 @@ type SetupProps = React.PropsWithChildren<
     floor?: boolean
     renderer?: 'legacy' | 'webgpu'
     limitedTo?: 'legacy' | 'webgpu' | null
-    rendererParams?: React.ComponentProps<typeof Canvas>['renderer']
     /** Override animation freeze behavior (default: auto-detect from test environment) */
     freezeAnimations?: boolean
   }
@@ -71,33 +69,59 @@ const OnlyTag: React.FC<OnlyTagProps> = ({ type }) => {
 //* Scheduler Control ==============================
 // Uses R3F v10's scheduler to pause the render loop for visual testing
 
+// Frames to run before freezing. Enough for content that settles over a few frames: double-buffered
+// render textures show the previous frame's capture, and some stories place objects in useFrame.
+// Counted, not timed, so the frozen state does not depend on how fast the machine renders.
+const FRAMES_BEFORE_FREEZE = 30
+
 function SchedulerPause() {
-  const { set } = useThree()
+  const setFrameloop = useThree((state) => state.setFrameloop)
+  const frames = React.useRef(0)
 
-  React.useEffect(() => {
-    // R3F v10 exposes `set` which can update store state including frameloop
-    // Setting frameloop to 'never' stops the scheduler completely
-    // 'demand' would allow manual advances via invalidate()
-    set({ frameloop: 'never' })
+  // setFrameloop, not set({ frameloop }): r3f v10's scheduler only hears about the mode through
+  // setFrameloop, so a bare store write left every story rendering every frame. On Chromatic's
+  // software renderer the heavy stories (cube cameras, reflections, accumulated shadows) then
+  // never went idle and timed out instead of being captured.
+  // 'demand', not 'never': r3f still renders when React commits (a model or HDR arriving after the
+  // freeze), so the snapshot shows the loaded scene, then the canvas goes idle. Anything that
+  // invalidates every frame (OrbitControls autoRotate) keeps it busy — gate it on
+  // shouldFreezeAnimations() in the story.
+  useFrame(() => {
+    if (++frames.current === FRAMES_BEFORE_FREEZE) setFrameloop('demand')
+  })
 
-    return () => {
-      // Restore on unmount (though in tests this rarely matters)
-      set({ frameloop: 'always' })
-    }
-  }, [set])
+  // Restore on unmount (though in tests this rarely matters)
+  React.useEffect(() => () => setFrameloop('always'), [setFrameloop])
 
   return null
 }
 
-//* SwitchCanvas Component ==============================
-// Switches between Legacy (WebGL) and WebGPU renderers
+//* GPU Error Capture ==============================
+// Records uncaptured WebGPU validation errors so the vitest suite can fail on them (#2817).
+// `Setup` announces the canvas the moment it mounts (a story's test resolves long before
+// r3f finishes `requestDevice()`); `GpuErrorCapture` then reports in from inside the
+// Canvas once `renderer` exists in the store, at which point `onError` is live.
 
-export function SwitchCanvas({ asLegacy = false, rendererParams, ...props }: SwitchCanvasProps) {
-  // Key forces remount when switching renderers
-  if (asLegacy) return <Canvas key="legacy" {...props} gl={rendererParams} />
+function GpuErrorCapture({ release }: { release: () => void }) {
+  const renderer = useThree((state) => state.renderer)
+  const get = useThree((state) => state.get)
 
-  // For WebGPU: renderer={true} triggers WebGPU mode
-  return <Canvas key="webgpu" renderer={rendererParams ?? true} {...props} />
+  React.useEffect(() => {
+    if (!renderer) return
+    attachGpuErrorCapture({ renderer: renderer as any, getState: get }, release)
+  }, [renderer, get, release])
+
+  return null
+}
+
+function useExpectedGpuRoot() {
+  const releaseRef = React.useRef<() => void>(() => {})
+  // useState's initialiser runs during the first render, before r3f can have created anything.
+  React.useState(() => {
+    releaseRef.current = expectGpuRoot()
+  })
+  React.useEffect(() => () => releaseRef.current(), [])
+  return React.useCallback(() => releaseRef.current(), [])
 }
 
 //* Setup Component ==============================
@@ -112,7 +136,8 @@ export const Setup = ({
   floor = true,
   renderer = 'webgpu',
   limitedTo = null,
-  rendererParams = null,
+  rendererParams,
+  shadows = true,
   freezeAnimations,
   ...restProps
 }: SetupProps) => {
@@ -123,18 +148,24 @@ export const Setup = ({
   // Priority: explicit prop > test environment detection
   const shouldFreeze = freezeAnimations ?? testEnv.shouldFreezeAnimations
 
+  // Tell the vitest suite a canvas is on its way so it waits for the GPU before judging the story
+  const releaseGpuRoot = useExpectedGpuRoot()
+
   return (
     <>
       <OnlyTag type={limitedTo} />
       <SwitchCanvas
         asLegacy={isLegacy}
         rendererParams={{ antialias: true, ...rendererParams }}
-        shadows
+        shadows={shadows}
         camera={{ position: cameraPosition, fov: cameraFov }}
         {...restProps}
       >
         {/* Pause scheduler if in visual test environment */}
         {shouldFreeze && <SchedulerPause />}
+
+        {/* Record uncaptured WebGPU errors for the vitest suite; no-op on WebGL */}
+        <GpuErrorCapture release={releaseGpuRoot} />
 
         {children}
 

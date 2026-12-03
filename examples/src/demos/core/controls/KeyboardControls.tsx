@@ -1,4 +1,4 @@
-import { useFrame } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber/extension'
 import { KeyboardControls, useKeyboardControls, OrbitControls } from '@react-three/drei/core'
 import { CanvasWithToggle } from '@ex/components/PlatformSwitch'
 import { ExampleCard } from '../../../components/ExampleCard'
@@ -19,7 +19,7 @@ function Player() {
   const ref = useRef<THREE.Mesh>(null!)
   const [, get] = useKeyboardControls<Controls>()
 
-  useFrame((state, delta) => {
+  useFrame((_, delta) => {
     const { forward, back, left, right, jump } = get()
     const speed = 5 * delta
 

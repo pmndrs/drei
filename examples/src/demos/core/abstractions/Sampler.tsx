@@ -7,7 +7,7 @@ import { InstancedMesh } from 'three'
 //* Sampler Demo ==============================
 
 function Scene() {
-  const instancesRef = useRef<InstancedMesh>(null)
+  const instancesRef = useRef<InstancedMesh>(null!)
   return (
     <>
       <OrbitControls makeDefault />
@@ -39,7 +39,7 @@ export default function SamplerDemo() {
       <ExampleCard demoName="Sampler" />
 
       <div className="demo-canvas">
-        <CanvasWithToggle camera={{ position: [0, 0, 3], fov: 50 }} renderer>
+        <CanvasWithToggle camera={{ position: [0, 0, 3], fov: 50 }}>
           <Scene />
         </CanvasWithToggle>
       </div>

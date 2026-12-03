@@ -1,12 +1,14 @@
-import { useRef } from 'react'
-import { Canvas, useFrame } from '@react-three/fiber'
+import { useRef, type ReactNode } from 'react'
+import { Canvas } from '@react-three/fiber/legacy'
+import { useFrame } from '@react-three/fiber/extension'
 import { useGLTF, Edges, CameraControls, Environment, PivotControls } from '@react-three/drei'
 import { useControls } from 'leva'
+import * as THREE from 'three'
 
 import { MeshPortalMaterial } from '@react-three/drei/legacy'
 
 const MeshPortalDemo = () => (
-  <Canvas shadows camera={{ position: [-3, 0.5, 3] }}>
+  <Canvas gl={{ shadows: true }} camera={{ position: [-3, 0.5, 3] }}>
     <PivotControls anchor={[-1.1, -1.1, -1.1]} scale={0.75} lineWidth={3.5}>
       <mesh castShadow receiveShadow>
         <boxGeometry args={[2, 2, 2]} />
@@ -35,11 +37,19 @@ const MeshPortalDemo = () => (
   </Canvas>
 )
 
-function Side({ rotation = [0, 0, 0], bg = '#f0f0f0', children, index }) {
-  const mesh = useRef()
+type SideProps = {
+  rotation?: [number, number, number]
+  bg?: string
+  children: ReactNode
+  index: number
+}
+
+function Side({ rotation = [0, 0, 0], bg = '#f0f0f0', children, index }: SideProps) {
+  const mesh = useRef<THREE.Mesh>(null!)
   const { worldUnits } = useControls({ worldUnits: false })
   const { nodes } = useGLTF('/models/aobox-transformed.glb')
-  useFrame((state, delta) => {
+  const cube = nodes.Cube as THREE.Mesh<THREE.BufferGeometry, THREE.MeshStandardMaterial>
+  useFrame((_, delta) => {
     mesh.current.rotation.x = mesh.current.rotation.y += delta
   })
   return (
@@ -48,8 +58,8 @@ function Side({ rotation = [0, 0, 0], bg = '#f0f0f0', children, index }) {
       <ambientLight intensity={0.5} />
       <Environment preset="city" />
       {/** A box with baked AO */}
-      <mesh castShadow receiveShadow rotation={rotation} geometry={nodes.Cube.geometry}>
-        <meshStandardMaterial aoMapIntensity={1} aoMap={nodes.Cube.material.aoMap} color={bg} />
+      <mesh castShadow receiveShadow rotation={rotation} geometry={cube.geometry}>
+        <meshStandardMaterial aoMapIntensity={1} aoMap={cube.material.aoMap} color={bg} />
         <spotLight
           castShadow
           color={bg}

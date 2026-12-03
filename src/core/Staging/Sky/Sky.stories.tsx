@@ -6,6 +6,8 @@ import { Setup } from '@sb/Setup'
 
 import { Sky, Plane } from 'drei'
 
+// `#three-addons` follows the Storybook build (DREI_RENDERER): the default WebGPU build renders the
+// TSL SkyMesh, `DREI_RENDERER=legacy` the GLSL Sky. A Sky only draws on its own build's renderer.
 export default {
   title: 'Staging/Sky',
   component: Sky,
@@ -19,7 +21,7 @@ export default {
   },
   decorators: [
     (Story, context) => (
-      <Setup renderer={context.globals.renderer}>
+      <Setup renderer={context.globals.renderer} limitedTo={__DREI_RENDERER__}>
         <Story />
       </Setup>
     ),

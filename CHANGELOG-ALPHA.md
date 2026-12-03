@@ -4,6 +4,195 @@ This changelog tracks changes made during the v11 alpha development cycle.
 
 ## Unreleased
 
+### Breaking Changes
+
+#### Requires `@react-three/fiber` 10.0.0-alpha.6; the root entry is WebGPU (#2878)
+
+r3f alpha.6 makes `Canvas` from `@react-three/fiber` render with `WebGPURenderer` and moves
+`WebGLRenderer` to `@react-three/fiber/legacy`. drei follows it: the root, `/core`, `/external` and
+`/experimental` entries are now built with the WebGPU platform aliases, so their render targets and
+materials match the default Canvas. WebGL apps import `Canvas` from `/legacy` and drei from
+`/legacy`, which re-exports every shared component built for WebGL:
+
+```diff
+  // WebGPU (default)
+- import { Canvas } from '@react-three/fiber/webgpu'
++ import { Canvas } from '@react-three/fiber'
+  import { OrbitControls } from '@react-three/drei'
+  import { MeshDistortMaterial } from '@react-three/drei/webgpu'
+
+  // WebGL
+- import { Canvas } from '@react-three/fiber'
+- import { OrbitControls } from '@react-three/drei'
++ import { Canvas } from '@react-three/fiber/legacy'
++ import { OrbitControls, MeshDistortMaterial } from '@react-three/drei/legacy'
+```
+
+Peers are now `@react-three/fiber >=10.0.0-alpha.6` and `react`/`react-dom >=19.0 <19.4` (React
+19.3 is supported, as in r3f). r3f moved `shadows` into the renderer settings (`renderer={{ shadows }}`
+/ `gl={{ shadows }}`); docs that showed `<Canvas shadows>` or `<Canvas renderer={true}>` are updated.
+
+#2878 also moved deprecated `state.gl` reads to `state.renderer`, replaced numeric `useFrame`
+priorities (which run in the opposite order in v10) with phases, and fixed `RenderCubeTexture`'s
+capture order.
+
+**Fixed on top of #2878:**
+
+- `<Outlines>` (experimental) and `<Splat>` from the root entry threw
+  `Cannot read properties of undefined (reading 'clone')`: `shaderMaterial` reached
+  `THREE.UniformsUtils` through `#three`, and `three/webgpu` has no `UniformsUtils`. It imports
+  plain `three` now.
+- The WebGPU `Inspector` crashed on three r186, which removed `Inspector.init()`. It calls `init()`
+  only when present, so r185 keeps working (supersedes #2848).
+- Legacy elements are registered on `@react-three/fiber/legacy`'s `ThreeElements` instead of the
+  default entry's. They collided with WebGPU elements of the same name (strict WebGL apps got TS2717
+  on `meshTransmissionMaterial`) and leaked into WebGPU apps' JSX. The `@ts-expect-error` /
+  `@ts-ignore` workarounds for that collision are gone; WebGPU `MeshPortalMaterial`, `Caustics` and
+  `Grid` declare their own elements (`portalMaterialImplWebGPU`, `causticsProjectionMaterialWebGPU`,
+  `gridMaterialWebGPU`).
+- Legacy `MeshPortalMaterial` no longer types `resolution` as a required prop; the component computes
+  it.
+- The WebGPU `Line` types the material props it already forwards (`transparent`, `depthTest`, ...).
+
+#### `Stars` is gone from `/webgpu`; use `@pmndrs/sky` instead
+
+The WebGPU `Stars` never rendered (#2786), and
+[`@pmndrs/sky`](https://github.com/pmndrs/sky) now covers WebGPU skies, star
+field included, and does it better. Rather than fix a component we would tell
+people not to use, `Stars` and `StarfieldMaterial` are removed from the
+`/webgpu` and `/native` entries. `Stars` stays in `/legacy` for WebGL, and
+`component-overrides.json` marks it `wont-port`, with the reason.
+
+`Sky` stays on both renderers (see below) and its docs now point to
+`@pmndrs/sky` for a physically based atmosphere.
+
+**Files changed:** `src/webgpu/Staging/Stars/` (removed),
+`src/webgpu/Materials/StarsMaterial.tsx` (removed), `src/webgpu/Staging/index.ts`,
+`src/webgpu/Materials/index.ts`, `src/native/index.ts`,
+`src/utils/withUniforms.test.ts`, `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `src/legacy/Staging/Stars/Stars.tsx`,
+`src/legacy/Staging/Stars/Stars.docs.mdx`, `src/core/Staging/Sky/Sky.tsx`,
+`src/core/Staging/Sky/Sky.docs.mdx`, `component-overrides.json`,
+`component-status.json`, `component-status.generated.ts`,
+`devDocs/MIGRATION_V10_TO_V11.md`, `examples/src/demos/core/staging/Stars.tsx`,
+`examples/src/demos/componentRegistry.tsx`
+
+#### `Sky` picks its implementation at build time
+
+`Sky` used to import both three's WebGL `Sky` and its WebGPU `SkyMesh` and
+choose between them at runtime, so every entry bundled both, including three's
+WebGL renderer module in `/webgpu` and `/native`. It now imports through
+`#three-addons` like `Line` and `Edges`: `/webgpu` and `/native` get only
+`SkyMesh`, and the other entries get only `Sky`.
+
+What changes for users: `Sky` imported from the root entry or `/core` is now
+WebGL-only. On WebGPU, import it from `@react-three/drei/webgpu`, as the
+migration guide already says. Both built entries were rendered in a real
+`<Canvas>` (WebGL and WebGPU), with default and custom props reaching the
+uniforms. The Storybook story is now tagged `legacyOnly`, because Storybook
+aliases `#three-addons` to the WebGL file whichever renderer is selected.
+
+**Files changed:** `src/core/Staging/Sky/Sky.tsx`,
+`src/core/Staging/Sky/Sky.stories.tsx`, `src/core/Staging/Sky/Sky.docs.mdx`,
+`src/utils/three-addons.ts`, `src/utils/three-addons-webgpu.ts`
+
+### Internal
+
+#### Chromatic captures stories instead of timing out
+
+On Chromatic, 24 stories failed with "Component error" because capture timed out: load > 15 s or
+render > 30 s. The Storybook animation freeze, meant to stop the render loop for visual tests, did
+nothing under r3f v10. `SchedulerPause` wrote `frameloop: 'never'` straight into the store, and v10's
+scheduler only hears about the mode through `setFrameloop()`. So every story rendered every frame,
+and the heavy ones (cube cameras, reflections, accumulated shadows, 1000 instances) never let a
+software-rendered page settle.
+
+The freeze now runs 30 frames, counted rather than timed so the frozen state does not depend on
+machine speed, then calls `setFrameloop('demand')`. r3f still renders when React commits, such as a
+model or HDR arriving later, then goes idle. The 30 frames let content that settles over a few frames
+finish first, like double-buffered render textures (#2884) and objects placed in `useFrame`. Stories
+using `OrbitControls autoRotate`, which invalidates every frame, gate it on `shouldFreezeAnimations()`.
+
+Measured on a production Storybook build in a browser identifying as Chromatic: stories still drawing
+once loaded went from 217 of 226 to 18, and 16 of the 19 timed-out stories now stop drawing. The
+remaining drawers are mostly expected (video textures, the Inspector, which opts out) or still under
+investigation (AccumulativeShadows, Stage, MarchingCubes).
+
+**Files changed:** `.storybook/Setup.tsx`, stories for BBAnchor, Environment, Decal, Caustics,
+MeshRefractionMaterial, AccumulativeShadows (legacy), MeshTransmissionMaterial and SpotLight
+
+#### Core is checked and tested as each entry ships it (#2875)
+
+Core ships in both builds, but `tsconfig.json` and Storybook only ever resolved the WebGL aliases, so
+after #2878 nothing checked the code the root entry actually ships. `tsconfig.webgpu.json` typechecks
+it with the WebGPU aliases (`yarn typecheck` runs both), which is how the `UniformsUtils` crash above
+was found. Storybook picks its alias set with `DREI_RENDERER=webgpu|legacy` (default `webgpu`),
+applied per importer so `src/legacy/` keeps the WebGL set, and the toolbar starts on the build's
+renderer. `yarn test:stories` and `yarn test:stories:legacy` run each; both pass 225/225. A
+`Portals/Fbo > Platform target` story fails if the aliases drift. Running both modes fixed stories
+that only passed by accident: Sky now renders the TSL `SkyMesh` on WebGPU instead of being pinned to
+WebGL, the WebGPU Grid story pins itself to WebGPU, and Points/ScreenQuad stopped using
+`#include <encodings_fragment>` (removed in three r154).
+
+**Files changed:** `package.json`, `tsconfig.webgpu.json` (new), `CLAUDE.md`,
+`devDocs/MIGRATION_V10_TO_V11.md`, `.storybook/{main.mts,preview.tsx,index.d.ts}`,
+`src/legacy/**` (fiber imports and augmentations), `src/legacy/Materials/shaderMaterial`,
+`src/legacy/Materials/MeshPortalMaterial`, `src/webgpu/Materials/{MeshPortalMaterial,MeshTransmissionMaterial}`,
+`src/webgpu/Effects/Caustics`, `src/webgpu/Staging/Grid`, `src/webgpu/Geometry/Line`,
+`src/webgpu/Performance/Inspector`, `src/core/{Cameras,Portal/Mask,Portal/View,Helpers/useDepthBuffer,Staging/Sky}`,
+`src/core/Geometry/{CatmullRomLine,CubicBezierLine,QuadraticBezierLine}`, `src/external/Geometry/Splat`,
+stories (Sky, Grid, Points, ScreenQuad, Fbo, MeshPortalMaterial), Stage / Inspector / useGLTF /
+MeshTransmissionMaterial docs
+
+#### The component audit gives the same answer on Linux and macOS
+
+`yarn test:components` failed on a clean Linux checkout. It reported that the
+`Shapes` registry entry had no audit record and that both generated status files
+were stale. The audit found a component's files with `fs.existsSync`, and macOS
+matches file names case-insensitively, so the committed status had been
+generated there. Linux did not count `Html/HTML.stories.tsx` as `Html`'s story
+or `SpotLight/Spotlight.stories.tsx` as `SpotLight`'s. It also did not find
+`Shapes/shapes.tsx`, so the `Shapes` component disappeared.
+
+Those three files now follow the `<Name>.<suffix>` convention. The audit
+compares names against the directory listing instead of asking the filesystem,
+so every machine sees the same result. If a file differs from the expected
+name only in letter case, `--check` reports it on every filesystem. The status
+files it generates are unchanged. CI's `lint` job now runs
+`yarn test:components`.
+
+**Files changed:** `scripts/audit-components.js`,
+`src/core/Geometry/Shapes/Shapes.tsx` (renamed from `shapes.tsx`),
+`src/core/Geometry/Shapes/index.ts`,
+`src/core/UI/Html/Html.stories.tsx` (renamed from `HTML.stories.tsx`),
+`src/legacy/Staging/SpotLight/SpotLight.stories.tsx` (renamed from
+`Spotlight.stories.tsx`), `.github/workflows/release.yml`
+
+#### The story suite now sees uncaptured WebGPU errors
+
+The vitest story suite renders every story on a real WebGPU device, and a
+shader that failed to compile used to pass: three logs the device's
+`uncapturederror` and nothing asserted on it (#2817). Worse, the evidence was
+only sometimes there — a story's test resolves in milliseconds, before
+`requestDevice()` returns, so whether the GPU ever saw the shaders depended on
+how long the tab happened to live.
+
+`Setup` now wraps `renderer.onError` (the hook three routes every uncaptured
+GPU error through) and announces each Canvas the moment it mounts. With
+`DREI_STRICT_GPU=1`, `vitest.setup.ts` waits for the story's renderer to
+initialise, render a frame and flush its queue, then fails the story on any
+error that is not on a tiny allowlist. Without the flag the run keeps its old
+timing and only reports what arrived on its own, because the longer story
+lifetime also surfaces loader failures that need fixing first.
+
+The allowlist holds exactly one environmental cause and its cascade: three
+r0.185's mipmap WGSL uses `@interpolate(flat, either)`, which the Chromium 127
+that Playwright 1.45 pins cannot parse. Chrome 145 and 153 render the same
+stories clean, so it disappears with a Playwright bump.
+
+**Files changed:** `.storybook/gpuErrors.ts` (new), `.storybook/vitest.setup.ts`,
+`.storybook/Setup.tsx`, `vite.config.mts`
+
 ### Features
 
 #### Three.js Inspector for R3F v10
@@ -19,7 +208,61 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 **Files changed:** `src/webgpu/Performance/Inspector`, `src/webgpu/index.ts`,
 `scripts/generate-native-exports.ts`, `examples/src/demos/componentRegistry.tsx`
 
+### Bug Fixes
+
+#### `Preload` now actually preloads on WebGPU (#2809)
+
+`Preload` called `gl.compile(scene, camera)` and assumed it was synchronous. On
+`WebGLRenderer` it is, but on the WebGPU `Renderer` `compile` is a getter that
+returns `compileAsync`, so the call handed back a promise nobody awaited and
+nothing was precompiled. Worse, the WebGPU renderer skips drawing any object
+whose pipeline is still compiling, so a fire-and-forget compile would make
+objects pop in one at a time.
+
+`Preload` now inspects what `renderer.compile()` returns: a synchronous result
+(WebGL) keeps the old behaviour, a promise (WebGPU) makes the component suspend
+via `suspend-react` until every pipeline is ready, so the first frame that
+reaches the screen is fully compiled on both renderers. Wrap it in a
+`<Suspense>` boundary as you would any other loader. It also reads
+`state.renderer` instead of the deprecated `state.gl`, and keeps the
+`#drei-platform` `CubeRenderTarget` handling from #2764. Added a story.
+
+**Files changed:** `src/core/Loaders/Preload/Preload.tsx`,
+`src/core/Loaders/Preload/Preload.stories.tsx`
+
 ### Fixes
+
+#### `PerspectiveCamera` / `OrthographicCamera`: `frames` survives re-renders; film-into-texture stories
+
+The frame counter for the film-into-texture path was a `let` in the component
+body, so every React re-render reset it to 0. `frames={1}` filmed again on each
+re-render of the camera (57 times in 6 s under a 100 ms re-render, measured on
+both renderers) instead of once. It is now a ref, as in `CubeCamera`.
+
+Both cameras also get a "Filming into texture" story, which the path never had.
+Found and written by @Karine91 in #2832, which fixed #2823 a week before #2837
+and was missed in review.
+
+**Files changed:** `src/core/Cameras/PerspectiveCamera/PerspectiveCamera.tsx`,
+`src/core/Cameras/OrthographicCamera/OrthographicCamera.tsx`,
+`src/core/Cameras/PerspectiveCamera/PerspectiveCamera.stories.tsx`,
+`src/core/Cameras/OrthographicCamera/OrthographicCamera.stories.tsx`
+
+#### `withUniforms` materials survive `clone()` and `copy()`
+
+`material.clone()` on any WebGPU material built with `withUniforms` did not throw
+and did copy the uniform values, but `NodeMaterial.copy()` assigns node properties
+by reference, so the clone rendered with the original's shader graph and therefore
+the original's uniform nodes. Writes to the clone's uniforms went to nodes nothing
+read; writes to the original moved both meshes (#2828). `copy()` now keeps the
+graphs the instance's constructor built and copies the values across. Graphs
+assigned after construction are still shared, as three shares them.
+
+Added `src/utils/withUniforms.test.ts`, covering the helper and the eight
+`withUniforms` classes the `/webgpu` entry exports. It is not wired into
+`yarn test` yet; run it with a node vitest config that maps the tsconfig aliases.
+
+**Files changed:** `src/utils/withUniforms.ts`, `src/utils/withUniforms.test.ts`
 
 #### Fix WebGPU node material constructors
 
@@ -69,7 +312,77 @@ React Native — `yarn generate:native` will pick it up.
 
 Tracked in #2660.
 
-### Fixed
+### Bug Fixes
+
+#### `Html` no longer shadows the renderer in its frame loop
+
+`Html`'s `useFrame` callback named its state argument `gl`, hiding the renderer
+destructured from `useThree()` in the same component. The blending-occlusion
+branch then read `gl.camera.position`, which only worked because `gl` there was
+the r3f root state, not the renderer (#2819). The callback no longer takes the
+argument and the occluder mesh looks at the already-in-scope scene `camera`.
+While there, the component now reads `renderer.domElement` instead of the
+deprecated `gl`, which warned on every render under r3f v10. Added a story that
+mounts blending occlusion with the default plane occluder behind a sphere, so the
+branch is rendered by the headless story run.
+
+**Files changed:** `src/core/UI/Html/Html.tsx`, `src/core/UI/Html/HTML.stories.tsx`
+
+#### `PerspectiveCamera` / `OrthographicCamera`: restore the previous render target and drop `state.gl`
+
+The film-into-texture path (children as a function) rendered through the deprecated
+`state.gl`, which warns on every access under r3f v10, and finished with
+`setRenderTarget(null)` -- resetting to the canvas regardless of what was bound
+before. Inside `View`, `RenderTexture`, `Hud` or a post-processing pipeline that
+dropped the caller's target on both renderers. The pass now uses `state.renderer`,
+saves `getRenderTarget()` before rendering and restores it afterwards, matching
+`RenderTexture`. No init guard was added: r3f v10 awaits `renderer.init()` in
+`configure()` before mounting the React tree, so `useFrame` cannot run against an
+uninitialised WebGPU backend (#2823).
+
+**Files changed:** `src/core/Cameras/PerspectiveCamera/PerspectiveCamera.tsx`,
+`src/core/Cameras/OrthographicCamera/OrthographicCamera.tsx`
+
+#### Fix WebGPU node material constructors
+
+Fixed constructor crashes by exposing custom uniforms through `withUniforms`
+without overriding Three's built-in properties (#2765, #2813). R3F props update
+the instance's shader uniforms. Use separate material instances for independent uniforms.
+
+Also fixed portal blur mask generation and cleanup.
+
+**Files changed:** `src/utils/withUniforms.ts`, `src/webgpu/Materials`,
+`src/webgpu/Effects`, `src/webgpu/Staging`, `src/webgpu/index.ts`
+
+#### WebGPU `Wireframe`: barycentric buffer sized before de-indexing, and `simplify` did nothing
+
+`setBarycentricCoordinates` read `position.count` from the geometry it was
+given, then called `toNonIndexed()` - which expands the position attribute
+(585 to 3072 vertices on a default `TorusKnotGeometry`) - and sized the
+`barycentric` attribute from the stale number. WGSL answers an out-of-range
+vertex fetch with zeros, so every indexed geometry lost most of its edges with
+no error (#2814). The count is now read after the conversion.
+
+The `simplify` prop was declared, documented and listed as an effect dependency
+but never read (#2815). It now does what the legacy component does: the third
+corner of each triangle gets `z = 1`, which hides the edge shared by the two
+triangles of a quad. The corner order alternates per triangle exactly as in
+legacy, so the same edge (the diagonal) is removed. The helper takes it as a
+second argument: `setBarycentricCoordinates(geometry, simplify = false)`.
+
+Also fixed `<Wireframe geometry={...}>` with an indexed geometry passed
+directly rather than as a ref: the de-indexed geometry the helper returned was
+discarded and the original - which has no `barycentric` attribute - was drawn.
+The component now always draws the returned geometry and disposes it on
+cleanup when the conversion created it.
+
+`WireframeMaterial.test.ts` now asserts the attribute sizing and the `simplify`
+layout. There is no unit vitest project yet (only `storybook`), so it runs
+with `npx vitest run <file> --environment node` and is not part of `yarn test`.
+
+**Files changed:** `src/webgpu/Materials/WireframeMaterial/WireframeMaterial.tsx`,
+`src/webgpu/Materials/WireframeMaterial/WireframeMaterial.test.ts`,
+`src/webgpu/Geometry/Wireframe/Wireframe.tsx`
 
 #### `BakeShadows` was a silent no-op on WebGPU
 
@@ -161,7 +474,67 @@ would have outlived the conversion; the derived status now stands on its own.
 
 Closes #2811.
 
+#### Legacy `ConvolutionMaterial` ignored `depthToBlurRatioBias`
+
+The WebGL `ConvolutionMaterial` created a `depthToBlurRatioBias` uniform,
+declared it in the fragment shader, and then never read it: the depth clamp
+used a literal `0.25` instead. `BlurPass` forwards the prop into that uniform
+every frame, so setting `depthToBlurRatioBias` on the legacy
+`MeshReflectorMaterial` reached the GPU and did nothing.
+
+The GLSL now reads the uniform. Its default is `0.25`, so anyone leaving the
+prop alone sees no change.
+
+This is the legacy half of the fix that #2811 applied to the TSL port, which had
+inherited the same bug faithfully. Before this, the two renderers only agreed at
+the default; the WebGPU material honoured a non-default bias and the WebGL one
+silently did not. They now agree at any value.
+
+`MeshReflectorMaterialClass` has its own `depthToBlurRatioBias` uniform for the
+reflector shader itself and was already reading it; it is untouched.
+
+**Files changed:** `src/legacy/Materials/ConvolutionMaterial/ConvolutionMaterial.tsx`
+
+Fixes #2816.
+
 ### Internal
+
+#### The examples app is typechecked, and CI runs it
+
+`examples/` had never been typechecked. Its `tsconfig` was there, but nothing
+ran it, and the demos had drifted from the v11 API in ways that only a type
+checker would catch: `Edges` given a material child and a `visible` prop it
+no longer takes, `CubeTexture` rendered without the `files`/`path` it
+requires, `SpriteAnimator` handed `fps="18"`, `Html` a `maxWidth` prop that
+does not exist, `Example` an `onPointerDown` typed as a DOM mouse event, and
+`FaceControls` still written against the pre-v11 API (`autostart`, `webcam`,
+`webcamVideoTextureSrc`, `onVideoFrame`, `controls.detect`). The demos are
+documentation of how to use v11, so each of those was a bug, not noise.
+`FaceControls` was rewritten to the `manualDetect` + `manualUpdate` pattern
+its stories use; the rest were corrected in place.
+
+Two of the errors were the checker disagreeing with itself. `examples/` had its
+own `@types/react`, so drei's files (resolved from the root) and the demos
+(resolved from `examples/`) saw two structurally identical but unrelated
+`Ref` types and could not pass one to the other. It also resolved a newer
+`typescript` than root, which judged two `@ts-expect-error` directives in
+`core/UI/Select` stale that root's compiler still needs. Neither was fixable
+with `paths` (tried; worse). Both are fixed by removing the duplicates:
+`examples/` no longer declares `@types/react`, `@types/react-dom` or
+`typescript`, so it inherits root's through normal module resolution, and
+`typecheck` runs root's compiler explicitly. `noUnusedLocals` and
+`noUnusedParameters` were dropped from the examples tsconfig for the same
+reason the earlier `noImplicitAny` alignment happened: they were only ever
+firing inside `../src`, on files root considers fine.
+
+`yarn test` now includes `test:examples`, and the `lint` CI job installs
+`examples/` and runs it.
+
+**Files changed:** `examples/package.json`, `examples/tsconfig.json`,
+`examples/yarn.lock`, `examples/src/demos/**`, `package.json`,
+`.github/workflows/release.yml`
+
+Fixes #2808.
 
 #### "Agnostic" was an assumption about a directory, and four components broke it
 

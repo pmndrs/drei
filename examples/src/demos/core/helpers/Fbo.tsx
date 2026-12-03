@@ -2,7 +2,8 @@ import { OrbitControls, Fbo, useFBO, PerspectiveCamera } from '@react-three/drei
 import { CanvasWithToggle } from '@ex/components/PlatformSwitch'
 import { ExampleCard } from '../../../components/ExampleCard'
 
-import { useFrame, createPortal } from '@react-three/fiber'
+import { createPortal } from '@react-three/fiber'
+import { useFrame } from '@react-three/fiber/extension'
 import * as THREE from 'three'
 
 import { useRef, useMemo } from 'react'
@@ -24,7 +25,7 @@ function SpinningThing() {
   )
 }
 
-function TargetWrapper({ target }: { target: THREE.RenderTarget }) {
+function TargetWrapper({ target }: { target: ReturnType<typeof useFBO> }) {
   const cam = useRef<THREE.PerspectiveCamera>(null!)
 
   const scene = useMemo(() => {
@@ -53,8 +54,6 @@ function TargetWrapper({ target }: { target: THREE.RenderTarget }) {
 }
 
 function Scene() {
-  const fbo = useFBO(256, 256)
-
   return (
     <>
       <OrbitControls makeDefault />
@@ -63,7 +62,10 @@ function Scene() {
       <ambientLight intensity={0.5} />
       <directionalLight position={[10, 10, 5]} intensity={1} />
 
-      <TargetWrapper target={fbo} />
+      {/* Fbo is the declarative wrapper around useFBO; the render target is handed to children */}
+      <Fbo width={256} height={256}>
+        {(target) => <TargetWrapper target={target} />}
+      </Fbo>
 
       <gridHelper args={[10, 10, '#444', '#333']} position={[0, -2, 0]} />
     </>

@@ -311,7 +311,9 @@ built with the WebGPU aliases) get the WebGPU loaders, and only `/legacy` keeps
 the WebGL ones. The minimum `@monogrid/gainmap-js` is now 3.2.0. Both built
 entries were rendered in a real `<Canvas>` (WebGL and WebGPU) with the Gainmap
 story's file. The Gainmap story keeps running on both Storybook builds, so the
-default (WebGPU) build covers the WebGPU loaders.
+default (WebGPU) build covers the WebGPU loaders. The gainmap package stays
+external, so the root `dist/index.mjs` only changes its import specifier:
+515,156 → 515,163 bytes (125,882 → 125,884 gzip).
 
 **Files changed:** `src/core/Staging/useEnvironment/useEnvironment.tsx`,
 `src/utils/drei-platform.ts`, `src/utils/drei-platform-webgpu.ts`,

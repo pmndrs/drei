@@ -242,7 +242,7 @@ nothing.
 
 **Files changed:** `src/webgpu/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`
 
-#### `FaceLandmarker` no longer hangs the page under StrictMode
+#### `FaceLandmarker` no longer hangs the page under StrictMode (#2873)
 
 The FaceControls example made the page unresponsive as soon as it loaded.
 `FaceLandmarker` closed its MediaPipe instance in an effect cleanup. React's

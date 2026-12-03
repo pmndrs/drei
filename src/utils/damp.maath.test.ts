@@ -14,7 +14,8 @@ import reference from './damp.maath-reference.json'
 // The only intended difference is that `math`'s `spring.damp` solves the
 // exponential exactly where maath used `1 / (1 + x + 0.48x² + 0.235x³)`. With
 // x = 2·delta/smoothTime ≤ ~0.7 (30 fps and up with smoothTime ≥ 0.1) the two
-// stay within 1.2e-3 × the distance travelled and settle on the same frame.
+// stay within 1.2e-3 × the distance travelled and settle on the same frame or
+// one frame apart (a sweep of x in that range: 45 of 399 runs one apart).
 // While `maxSpeed` limits the motion the cruise speeds differ slightly and the
 // gap accumulates to ~2e-3 × the distance. A long frame pushes x past 1 and the
 // gap grows further: see the `hitch` scenario.

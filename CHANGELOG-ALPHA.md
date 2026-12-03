@@ -193,6 +193,39 @@ stories clean, so it disappears with a Playwright bump.
 **Files changed:** `.storybook/gpuErrors.ts` (new), `.storybook/vitest.setup.ts`,
 `.storybook/Setup.tsx`, `vite.config.mts`
 
+#### Playwright bumped; WebGPU error allowlist removed (#2844)
+
+`@playwright/test` goes from `^1.45.2` to `^1.63.0`, so the story run uses a Chromium whose Dawn
+parses three's `@interpolate(flat, either)` mipmap WGSL. The allowlist for that parse error and its
+cascade is gone from `.storybook/gpuErrors.ts`: with `DREI_STRICT_GPU=1` any uncaptured WebGPU error
+now fails the story. The parity test also runs again: it resolves `__dirname` under ESM, opens
+`iframe` instead of `iframe.html`, finds the canvas under `#storybook-root`, and skips docs entries
+and stories tagged `legacyOnly` or `webgpuOnly`.
+
+**Files changed:** `package.json`, `yarn.lock`, `.storybook/gpuErrors.ts`,
+`.storybook/vitest.setup.ts`, `test/parity/platform-parity.test.ts`
+
+#### Reject colliding generated documentation outputs (#2812)
+
+The docs generator now validates discovered output paths before backing up or writing docs.
+Conflicting components report both source paths and the shared destination, and generation exits
+with a failure status. Watch mode rejects conflicting additions without replacing its tracked map.
+This is a safeguard only; renderer-specific discovery and the shared-page model remain unchanged.
+
+**Files changed:** `scripts/generate-docs.ts`
+
+#### WebGL-only legacy stories are limited to the legacy renderer (#2843)
+
+Seven legacy story files rendered WebGL-only components (GLSL materials, `onBeforeCompile`) on the
+WebGPU renderer. Whole-file WebGL stories (AccumulativeShadows, ContactShadows, ShadowAlpha, Stars)
+are now tagged `legacyOnly` and pass `limitedTo="legacy"` to `<Setup>`; Stars drops its `dual` tag,
+since the WebGPU Stars was removed. In mixed files only the story that imports the legacy component
+directly (MeshDistortMaterial and MeshWobbleMaterial `Ref`, SpotLight `Shadows`) is limited, through
+`parameters.limitedTo`.
+
+**Files changed:** stories for AccumulativeShadows, ContactShadows, MeshDistortMaterial,
+MeshWobbleMaterial, ShadowAlpha, SpotLight and Stars in `src/legacy/`
+
 ### Features
 
 #### Three.js Inspector for R3F v10
@@ -209,6 +242,96 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 `scripts/generate-native-exports.ts`, `examples/src/demos/componentRegistry.tsx`
 
 ### Bug Fixes
+
+#### `MeshTransmissionMaterial` no longer bundles a second copy of three's nodes (#2905)
+
+The WebGPU `MeshTransmissionMaterial` imported `PhysicalLightingModel` from
+`three/src/nodes/functions/PhysicalLightingModel.js`. three lists `./src/nodes/**/*` as having
+side effects, so bundlers kept that copy of the node code next to `three/webgpu`, even in apps that
+never use the material. It now imports the same class from `three/webgpu`. In a minimal Vite build
+next to `three/webgpu`, the deep import added 410 KB (86 KB gzip); the `three/webgpu` import adds
+nothing.
+
+**Files changed:** `src/webgpu/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`
+
+#### `FaceLandmarker` no longer hangs the page under StrictMode (#2873)
+
+The FaceControls example made the page unresponsive as soon as it loaded.
+`FaceLandmarker` closed its MediaPipe instance in an effect cleanup. React's
+StrictMode runs that cleanup and then the effect again on the same component,
+so the tree kept using a closed landmarker, and `detectForVideo` on it never
+returns. The close now waits a tick and is cancelled if the effect runs again
+for the same instance. Real unmounts and option changes still close it.
+
+`useVideoFrame` (used by `VideoTexture` and `WebcamVideoTexture` for
+`onVideoFrame`) also did not store the handle of its first
+`requestVideoFrameCallback`. A cleanup before the first frame, which StrictMode
+always causes, cancelled nothing and left a second callback loop running, so
+`onVideoFrame` ran twice per frame.
+
+**Files changed:** `src/external/Helpers/FaceLandmarker/FaceLandmarker.tsx`,
+`src/core/Textures/VideoTexture/VideoTexture.tsx`
+
+#### `GizmoHelper` lands the camera exactly on the clicked axis (#2763)
+
+The tween stopped once the camera was within 0.01 rad of the target, which
+left it slightly off the requested axis. For the top and bottom views that
+offset sits on the orbit pole, where `OrbitControls` derives its azimuth from
+the camera position, so the view ended up rotated by an amount that depended
+on where the camera started. Measured on the example over 8 starting
+positions, the −Y view's azimuth varied by up to 88.6°. The last frame now
+snaps onto the target rotation and goes through the same update path as the
+animation frames, which also adds the missing `invalidate()` for
+`frameloop="demand"`.
+
+**Files changed:** `src/core/Gizmos/gizmo/GizmoHelper.tsx`
+
+#### Defer Html root teardown outside React commits (#2867)
+
+Html now defers its DOM root unmount until React has finished committing. Effect
+replay cancels a pending teardown and retains the existing root. Browser regressions
+cover cleanup with and without StrictMode, label remounts, portal moves, and transform
+changes with both renderer classes. WebGPURenderer uses its WebGL backend in these tests.
+They run as the `browser` project in `vite.config.mts`, next to the stories (`yarn test:stories`).
+
+**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`, `vite.config.mts`
+
+#### `Environment` loads gainmap files on WebGPU (#2842)
+
+`<Environment files="*.jpg">` (and `.jpeg`/`.webp`) threw
+`TypeError: renderer.readRenderTargetPixels is not a function` on WebGPU. The
+root `@monogrid/gainmap-js` entry only ships WebGL loaders, which read the
+decoded gain map back with the synchronous `readRenderTargetPixels`; the WebGPU
+renderer only has `readRenderTargetPixelsAsync`. Since 3.2.0 the package also
+ships WebGPU loaders at `@monogrid/gainmap-js/webgpu`, with the same API.
+
+`useEnvironment` now takes `GainMapLoader` and `HDRJPGLoader` from
+`#drei-platform`, so the root, `/core`, `/webgpu` and `/native` entries (all
+built with the WebGPU aliases) get the WebGPU loaders, and only `/legacy` keeps
+the WebGL ones. The minimum `@monogrid/gainmap-js` is now 3.2.0. Both built
+entries were rendered in a real `<Canvas>` (WebGL and WebGPU) with the Gainmap
+story's file. The Gainmap story keeps running on both Storybook builds, so the
+default (WebGPU) build covers the WebGPU loaders. The gainmap package stays
+external, so the root `dist/index.mjs` only changes its import specifier:
+515,156 → 515,163 bytes (125,882 → 125,884 gzip).
+
+**Files changed:** `src/core/Staging/useEnvironment/useEnvironment.tsx`,
+`src/utils/drei-platform.ts`, `src/utils/drei-platform-webgpu.ts`,
+`package.json`, `yarn.lock`
+
+#### `Line` disposes what it replaces, and keeps its material across `points` changes (#2897, #2771)
+
+The WebGPU `Line` never disposed its geometry or material and left them to the garbage collector.
+On three 0.185 and 0.186 the renderer holds rendered geometries and their uploaded attributes until
+`dispose()`, so every `points` change and every unmount leaked (#2897). The legacy `Line` disposed
+both in one effect keyed on both, so a `points` change, which builds a new geometry, also disposed
+the material that was still in use and forced a shader recompile on every update (#2771).
+
+Both now dispose each object in its own effect: a `points` change disposes only the replaced
+geometry, the material is disposed when it is replaced or on unmount, and the last geometry on
+unmount.
+
+**Files changed:** `src/legacy/Geometry/Line/Line.tsx`, `src/webgpu/Geometry/Line/Line.tsx`
 
 #### `Preload` now actually preloads on WebGPU (#2809)
 

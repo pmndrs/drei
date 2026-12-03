@@ -114,8 +114,8 @@ export const componentStatus: Record<string, ComponentStatus> = {
   "PerspectiveCamera": {"name":"PerspectiveCamera","category":"Cameras","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "PivotControls": {"name":"PivotControls","category":"Gizmos","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "PointerLockControls": {"name":"PointerLockControls","category":"Controls","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
-  "PointMaterial": {"name":"PointMaterial","category":"Helpers","classification":"todo","rendererSupport":"universal","story":false,"test":true,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":"human-only","reason":"Lives in core/ and is exported from the root entry, but patches PointsMaterial fragment GLSL through onBeforeCompile, which NodeMaterial never calls. On WebGPU the points render as hard squares instead of antialiased circles — silently, with no error. Also reads renderer.capabilities, which three/webgpu Renderer does not have. Needs a TSL implementation. Tracked in #2818."},
-  "Points": {"name":"Points","category":"Geometry","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
+  "PointMaterial": {"name":"PointMaterial","category":"Helpers","classification":"agnostic","rendererSupport":"universal","story":false,"test":true,"testAsserts":true,"docs":false,"legacy":true,"webgpu":true,"webgpuStory":false,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
+  "Points": {"name":"Points","category":"Geometry","classification":"agnostic","rendererSupport":"universal","story":true,"test":true,"testAsserts":true,"docs":false,"legacy":true,"webgpu":true,"webgpuStory":true,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":true,"assignee":null,"reason":null},
   "PositionalAudio": {"name":"PositionalAudio","category":"Helpers","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "Preload": {"name":"Preload","category":"Loaders","classification":"agnostic","rendererSupport":"universal","story":true,"test":true,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "PresentationControls": {"name":"PresentationControls","category":"Controls","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
@@ -181,21 +181,21 @@ export const componentStatus: Record<string, ComponentStatus> = {
 
 export const componentStatusTotals = {
   "components": 144,
-  "agnostic": 107,
+  "agnostic": 108,
   "implemented": 27,
-  "todo": 4,
+  "todo": 3,
   "wontPort": 6,
   "withStory": 106,
-  "webgpuImplemented": 30,
-  "webgpuWithStory": 15,
-  "webgpuExercised": 29,
+  "webgpuImplemented": 32,
+  "webgpuWithStory": 16,
+  "webgpuExercised": 31,
   "webgpuCopies": 0,
   "agnosticButNot": 0,
-  "withTestFile": 55,
-  "withRealTest": 1,
+  "withTestFile": 56,
+  "withRealTest": 3,
   "withDocs": 48,
   "agentOk": 1,
-  "humanOnly": 3
+  "humanOnly": 2
 } as const
 
 /** Status for a component, or `undefined` if the audit does not know it. */

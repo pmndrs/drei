@@ -44,4 +44,11 @@ export type { SegmentsProps, SegmentProps } from '../webgpu/Geometry/Segments'
 export { Trail, useTrail } from '../webgpu/Effects/Trail'
 export type { TrailProps } from '../webgpu/Effects/Trail'
 
+//* Points --------------------------------
+// WebGPU point primitives are always 1px, so the WebGPU build draws instanced sprites.
+export { Points, PointsBuffer, Point, PositionPoint } from '../webgpu/Geometry/Points'
+export type { PointsBuffersProps, PointsInstancesProps } from '../webgpu/Geometry/Points'
+export { PointMaterial, PointMaterialImpl } from '../webgpu/Materials/PointMaterial'
+export type { PointMaterialProps } from '../webgpu/Materials/PointMaterial'
+
 // Add more split components here as needed

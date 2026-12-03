@@ -282,15 +282,14 @@ renderer only has `readRenderTargetPixelsAsync`. Since 3.2.0 the package also
 ships WebGPU loaders at `@monogrid/gainmap-js/webgpu`, with the same API.
 
 `useEnvironment` now takes `GainMapLoader` and `HDRJPGLoader` from
-`#drei-platform`, so `/webgpu` and `/native` get the WebGPU loaders and the
-other entries keep the WebGL ones. The minimum `@monogrid/gainmap-js` is now
-3.2.0. Both built entries were rendered in a real `<Canvas>` (WebGL and
-WebGPU) with the Gainmap story's file. The Gainmap story is tagged
-`legacyOnly`, because Storybook aliases `#drei-platform` to the WebGL file
-whichever renderer is selected.
+`#drei-platform`, so the root, `/core`, `/webgpu` and `/native` entries (all
+built with the WebGPU aliases) get the WebGPU loaders, and only `/legacy` keeps
+the WebGL ones. The minimum `@monogrid/gainmap-js` is now 3.2.0. Both built
+entries were rendered in a real `<Canvas>` (WebGL and WebGPU) with the Gainmap
+story's file. The Gainmap story keeps running on both Storybook builds, so the
+default (WebGPU) build covers the WebGPU loaders.
 
 **Files changed:** `src/core/Staging/useEnvironment/useEnvironment.tsx`,
-`src/core/Staging/Environment/Environment.stories.tsx`,
 `src/utils/drei-platform.ts`, `src/utils/drei-platform-webgpu.ts`,
 `package.json`, `yarn.lock`
 

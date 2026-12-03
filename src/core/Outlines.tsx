@@ -171,9 +171,10 @@ export function Outlines({
   })
 
   React.useEffect(() => {
+    // The ref is cleared before this cleanup runs, so keep the group from setup
+    const group = ref.current
     return () => {
       // Dispose everything on unmount
-      const group = ref.current
       if (!group) return
 
       const mesh = group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.Material>

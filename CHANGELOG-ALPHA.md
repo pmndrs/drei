@@ -317,6 +317,20 @@ default (WebGPU) build covers the WebGPU loaders.
 `src/utils/drei-platform.ts`, `src/utils/drei-platform-webgpu.ts`,
 `package.json`, `yarn.lock`
 
+#### `Line` disposes what it replaces, and keeps its material across `points` changes (#2897, #2771)
+
+The WebGPU `Line` never disposed its geometry or material and left them to the garbage collector.
+On three 0.185 and 0.186 the renderer holds rendered geometries and their uploaded attributes until
+`dispose()`, so every `points` change and every unmount leaked (#2897). The legacy `Line` disposed
+both in one effect keyed on both, so a `points` change, which builds a new geometry, also disposed
+the material that was still in use and forced a shader recompile on every update (#2771).
+
+Both now dispose each object in its own effect: a `points` change disposes only the replaced
+geometry, the material is disposed when it is replaced or on unmount, and the last geometry on
+unmount.
+
+**Files changed:** `src/legacy/Geometry/Line/Line.tsx`, `src/webgpu/Geometry/Line/Line.tsx`
+
 #### `Preload` now actually preloads on WebGPU (#2809)
 
 `Preload` called `gl.compile(scene, camera)` and assumed it was synchronous. On

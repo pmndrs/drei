@@ -96,6 +96,36 @@ aliases `#three-addons` to the WebGL file whichever renderer is selected.
 `src/core/Staging/Sky/Sky.stories.tsx`, `src/core/Staging/Sky/Sky.docs.mdx`,
 `src/utils/three-addons.ts`, `src/utils/three-addons-webgpu.ts`
 
+#### drei depends on `math` instead of the deprecated `maath` (#2874)
+
+[`math`](https://github.com/pmndrs/math) 0.1.0 replaces `maath`, by @smeng9. What users can notice:
+
+- drei no longer installs `maath`. An app that imports `maath` without listing it in its own
+  `package.json` has to add it.
+- `math` has no counterpart to maath's `easing.damp` family (`maxSpeed`, `eps`, the "still moving"
+  return value, the Vector3/Euler/Quaternion/lookAt variants; tracked in pmndrs/math#94), so drei
+  keeps an internal port on top of `math`'s `spring.damp`. `ScrollControls`, `PresentationControls`,
+  `MotionPathControls` and `FaceControls` keep their props and defaults. The spring is now solved
+  exactly where maath approximated the exponential, so damped values differ slightly: by at most
+  1.2e-3 × the distance travelled at 30 fps and up with a damping of 0.1 s or more, about 2e-3 ×
+  while `maxSpeed` limits the motion, and more on long frames (8.6e-2 × with 250 ms frames at 0.1 s).
+  Motion settles, and stops invalidating under `frameloop="demand"`, on the same frame as before
+  or one frame apart (usually earlier), and up to four frames apart around 250 ms frames.
+- drei no longer writes a `__damp` field onto what it damps (`useScroll()` state, the camera or
+  object of `MotionPathControls`). If your code also damps one of those with maath's `easing`, the
+  two no longer share a velocity.
+- `math` has no `RoundedPlaneGeometry`; the `Image` docs now define a small one on `ShapeGeometry`.
+
+**Files changed:** `package.json`, `yarn.lock`, `src/utils/damp.ts` (new), `src/utils/damp.test.ts`
+(new), `src/utils/damp.maath.test.ts` (new), `src/utils/damp.maath-reference.json` (new),
+`vitest.config.ts`, `src/core/Controls/ScrollControls/ScrollControls.tsx`,
+`src/core/Controls/MotionPathControls/MotionPathControls.tsx`,
+`src/core/Controls/PresentationControls/PresentationControls.tsx`,
+`src/external/Controls/FaceControls/FaceControls.tsx`, `FaceControls.stories.tsx`,
+`Points.stories.tsx`, `Instances.stories.tsx`, `src/legacy/Materials/Image/Image.docs.mdx`,
+`docs/abstractions/image.mdx`, `examples/package.json`, `examples/yarn.lock`,
+`examples/src/demos/core/controls/FaceControls.tsx`
+
 ### Internal
 
 #### Chromatic captures stories instead of timing out

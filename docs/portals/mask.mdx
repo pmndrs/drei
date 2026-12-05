@@ -3,16 +3,24 @@ title: Mask
 sourcecode: src/core/Mask.tsx
 ---
 
-<Grid cols={4}>
+<Grid cols={2}>
   <li>
-    <Codesandbox id="7n2yru" img="../assets/csb-thumbs/7n2yru.webp" />
+    <a href="https://github.com/pmndrs/examples/tree/main/examples/stencil-mask">Stencil mask example</a>
   </li>
   <li>
-    <Codesandbox id="z3f2mw" img="../assets/csb-thumbs/z3f2mw.webp" />
+    <a href="https://github.com/pmndrs/examples/tree/main/examples/inverted-stencil-buffer">Inverted stencil buffer example</a>
   </li>
 </Grid>
 
 Masks use the stencil buffer to cut out areas of the screen. This is usually cheaper as it doesn't require double renders or createPortal.
+
+When using Three.js r163 or later, enable the stencil buffer on the `Canvas`:
+
+```tsx
+<Canvas gl={{ stencil: true }}>
+```
+
+The linked examples include this setting.
 
 ```tsx
 <Mask

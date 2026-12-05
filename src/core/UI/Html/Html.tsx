@@ -86,12 +86,12 @@ function objectZIndex(el: Object3D, camera: Camera, zIndexRange: Array<number>) 
 
 const epsilon = (value: number) => (Math.abs(value) < 1e-10 ? 0 : value)
 
-function getCSSMatrix(matrix: Matrix4, multipliers: number[], prepend = '') {
+function getCSSMatrix(matrix: Matrix4, multipliers: number[], append = '') {
   let matrix3d = 'matrix3d('
   for (let i = 0; i !== 16; i++) {
     matrix3d += epsilon(multipliers[i] * matrix.elements[i]) + (i !== 15 ? ',' : ')')
   }
-  return prepend + matrix3d
+  return matrix3d + append
 }
 
 const getCameraCSSMatrix = ((multipliers: number[]) => {
@@ -295,6 +295,7 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
           width,
           height,
           transformStyle: 'preserve-3d',
+          transformOrigin: '0 0',
           pointerEvents: 'none',
         }
       } else {
@@ -313,7 +314,7 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
     }, [style, center, fullscreen, size, transform, forceEven])
 
     const transformInnerStyles: React.CSSProperties = React.useMemo(
-      () => ({ position: 'absolute', pointerEvents }),
+      () => ({ position: 'absolute', transformOrigin: '0 0', pointerEvents }),
       [pointerEvents]
     )
 
@@ -381,12 +382,10 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
           el.style.zIndex = `${objectZIndex(group.current, camera, zRange)}`
 
           if (transform) {
-            let widthHalf = forceEven ? roundEven(size.width / 2) : size.width / 2
-            let heightHalf = forceEven ? roundEven(size.height / 2) : size.height / 2
-            if (pixelPerfect) {
-              widthHalf = roundToPixelRatio(widthHalf)
-              heightHalf = roundToPixelRatio(heightHalf)
-            }
+            const elWidth = forceEven ? roundEven(size.width) : size.width
+            const elHeight = forceEven ? roundEven(size.height) : size.height
+            const widthHalf = elWidth / 2
+            const heightHalf = elHeight / 2
             const fov = camera.projectionMatrix.elements[5] * heightHalf
             const { isOrthographicCamera, top, left, bottom, right } = camera as OrthographicCamera
             const cameraMatrix = getCameraCSSMatrix(camera.matrixWorldInverse)
@@ -399,13 +398,11 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
               matrix.elements[3] = matrix.elements[7] = matrix.elements[11] = 0
               matrix.elements[15] = 1
             }
-            const elWidth = forceEven ? roundEven(size.width) : size.width
-            const elHeight = forceEven ? roundEven(size.height) : size.height
             el.style.width = elWidth + 'px'
             el.style.height = elHeight + 'px'
             el.style.perspective = isOrthographicCamera ? '' : `${fov}px`
             if (transformOuterRef.current && transformInnerRef.current) {
-              transformOuterRef.current.style.transform = `${cameraTransform}${cameraMatrix}translate(${widthHalf}px,${heightHalf}px)`
+              transformOuterRef.current.style.transform = `translate(${widthHalf}px,${heightHalf}px)${cameraTransform}${cameraMatrix}`
               transformInnerRef.current.style.transform = getObjectCSSMatrix(matrix, 1 / ((distanceFactor || 10) / 400))
             }
           } else {

@@ -273,6 +273,17 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 
 ### Bug Fixes
 
+#### `Outlines` `screenspace` is no longer inverted (#2072)
+
+#2048 changed the `screenspace` uniform from `float` to `bool` and rewrote `screenspace == 0.0` as
+`screenspace`, which swapped the two branches. Since then the default treated `thickness` as pixels
+(the default `0.05` drew nothing), and `screenspace` treated it as world units (`thickness={4}`
+wrapped the mesh in a hull four units thick). The branches are back the right way round:
+`screenspace` thickness is in drawing-buffer pixels at any distance, the default is in world units.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`, `docs/abstractions/outlines.mdx`,
+`test/browser/Outlines.test.tsx` (new), `vite.config.mts`
+
 #### `MeshTransmissionMaterial` no longer bundles a second copy of three's nodes (#2905)
 
 The WebGPU `MeshTransmissionMaterial` imported `PhysicalLightingModel` from

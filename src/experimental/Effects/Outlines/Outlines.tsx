@@ -41,14 +41,16 @@ const OutlinesMaterial = /* @__PURE__ */ shaderMaterial(
        tPosition = instanceMatrix * tPosition;
      #endif
      if (screenspace) {
-       vec3 newPosition = tPosition.xyz + tNormal.xyz * thickness;
-       gl_Position = projectionMatrix * modelViewMatrix * vec4(newPosition, 1.0); 
-     } else {
+       // Thickness in drawing-buffer pixels, constant at any distance
        vec4 clipPosition = projectionMatrix * modelViewMatrix * tPosition;
        vec4 clipNormal = projectionMatrix * modelViewMatrix * tNormal;
        vec2 offset = normalize(clipNormal.xy) * thickness / size * clipPosition.w * 2.0;
        clipPosition.xy += offset;
        gl_Position = clipPosition;
+     } else {
+       // Thickness in world units, shrinks with distance
+       vec3 newPosition = tPosition.xyz + tNormal.xyz * thickness;
+       gl_Position = projectionMatrix * modelViewMatrix * vec4(newPosition, 1.0);
      }
    }`,
   `uniform vec3 color;
@@ -65,7 +67,7 @@ const OutlinesMaterial = /* @__PURE__ */ shaderMaterial(
 export type OutlinesProps = Omit<ThreeElements['group'], 'ref'> & {
   /** Outline color, default: black */
   color?: ReactThreeFiber.Color
-  /** Line thickness is independent of zoom, default: false */
+  /** Thickness is in pixels, independent of zoom; otherwise it is in world units. Default: false */
   screenspace?: boolean
   /** Outline opacity, default: 1 */
   opacity?: number

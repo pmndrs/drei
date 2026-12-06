@@ -431,6 +431,14 @@ from. It now names `<Splat>`, the cause, and the fix: render it in a `Canvas` fr
 **Files changed:** `src/external/Geometry/Splat/Splat.tsx`, `test/browser/Splat.test.tsx` (new),
 `component-overrides.json`
 
+#### `ShadowAlpha` is exported from `/legacy` again
+
+`src/legacy/Staging/index.ts` did not list `ShadowAlpha`, so no entry exported it: the component was
+in the tree, with a story and docs, but `import { ShadowAlpha } from '@react-three/drei/legacy'`
+failed. It is exported from `/legacy` now. It stays WebGL-only (it patches the depth material's GLSL).
+
+**Files changed:** `src/legacy/Staging/index.ts`
+
 #### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)
 
 `ScrollControls` measured its scroll length once, when it attached the scroll listener. If

@@ -333,6 +333,17 @@ inputs are unchanged.
 
 **Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx` (new)
 
+#### `GradientTexture` redraws when any gradient input changes (#2750)
+
+The gradient canvas was memoized on `stops` alone, so changing `colors`, `size`, `width`, `type`
+or the circle radii kept the old texture until `stops` changed identity. Both implementations,
+legacy and WebGPU, now redraw when any of them changes. As with `stops` already, an inline
+`colors={[...]}` array creates a new texture on every render; keep it stable (a constant or
+`useMemo`) if the component re-renders often.
+
+**Files changed:** `src/legacy/Textures/GradientTexture/GradientTexture.tsx`,
+`src/webgpu/Textures/GradientTexture/GradientTexture.tsx`, `test/browser/GradientTexture.test.tsx` (new)
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

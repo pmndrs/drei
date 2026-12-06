@@ -273,6 +273,16 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 
 ### Bug Fixes
 
+#### `SpriteAnimator` loads image-only sprite sheets again (#2251)
+
+`<SpriteAnimator textureImageURL="sheet.png" numberOfFrames={8} />` rendered nothing: the component
+loaded only when `textureDataURL` was set as well, although `useSpriteLoader` splits a sheet without
+JSON into `numberOfFrames`. It now loads whenever `textureImageURL` is set, and an `Image only` story
+shows it.
+
+**Files changed:** `src/core/Helpers/SpriteAnimator/SpriteAnimator.tsx`,
+`src/core/Helpers/SpriteAnimator/SpriteAnimator.stories.tsx`, `test/browser/SpriteAnimator.test.tsx` (new)
+
 #### `GizmoHelper` orbits the controls target, not the world origin (#2374)
 
 Clicking a gizmo axis measured the camera's distance to a module-level `Vector3` that was never

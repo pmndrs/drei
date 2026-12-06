@@ -273,6 +273,16 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 
 ### Bug Fixes
 
+#### `TransformControls` passes `minX`/`maxX`/... and the plane toggles to the controls (#2337)
+
+three's `TransformControls` clamps a translated object to `minX`/`maxX`/`minY`/`maxY`/`minZ`/`maxZ`
+and hides plane handles with `showXY`/`showYZ`/`showXZ`/`showXYZE`/`showE`, but drei spread those
+props onto the group it wraps the children in, so they had no effect. They now go to the controls
+and are typed (`@types/three` spells one of them `minx`).
+
+**Files changed:** `src/core/Gizmos/TransformControls/TransformControls.tsx`,
+`test/browser/TransformControls.test.tsx` (new)
+
 #### `SpriteAnimator` loads image-only sprite sheets again (#2251)
 
 `<SpriteAnimator textureImageURL="sheet.png" numberOfFrames={8} />` rendered nothing: the component

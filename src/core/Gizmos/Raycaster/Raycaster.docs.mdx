@@ -1,0 +1,24 @@
+---
+title: Raycaster
+sourcecode: src/core/Gizmos/Raycaster/Raycaster.tsx
+---
+
+{/* AUTO:badges */}
+
+{/* AUTO:description */}
+
+{/* AUTO:example */}
+
+With `helper` set, the ray is tested against the whole scene every frame and drawn: the origin sphere turns green while something is hit and red otherwise, white squares mark `near` and `far`, and a dot marks each hit. The helper's own objects never raycast. A ray with `far={Infinity}` is drawn 1000 units long, with no `far` square.
+
+The helper is also exported as `RaycasterHelper`, for a raycaster you manage yourself. It draws whatever you put in its `hits`:
+
+```jsx
+const raycaster = useRef()
+const helper = useHelper(raycaster, RaycasterHelper, 20)
+useFrame(({ scene }) => {
+  helper.current.hits = raycaster.current.intersectObjects(scene.children)
+})
+```
+
+{/* AUTO:props */}

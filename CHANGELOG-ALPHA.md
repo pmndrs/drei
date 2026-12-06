@@ -158,6 +158,24 @@ for a click selection now gets the same array from each.
 
 **Files changed:** `src/core/UI/Select/Select.tsx`, `test/browser/Select.test.tsx` (new)
 
+### Features
+
+#### `Raycaster` and `RaycasterHelper` (#2266, #2681)
+
+`<Raycaster origin direction near far helper />` is a `THREE.Raycaster` (the ref) with a declarative
+ray. With `helper` (`true` or `[numberOfHitsToVisualize]`) it tests the ray against the scene every
+frame and draws it: the origin turns green on a hit and red on a miss, squares mark `near` and
+`far`, and a dot marks each hit. `RaycasterHelper` is exported for raycasters you drive yourself, and
+`useHelper` now accepts a ref to whatever the helper's constructor takes first, so
+`useHelper(raycasterRef, RaycasterHelper)` type-checks. The helper is drei's own copy of
+`@gsimone/three-raycaster-helper` built from `Line`, `Mesh` and `InstancedMesh` with basic
+materials, so it is in core and works on both renderers; no dependency is added. Ported from
+@abernier's draft #2266.
+
+**Files changed:** `src/core/Gizmos/Raycaster/` (new), `src/core/Gizmos/index.ts`,
+`src/core/Gizmos/useHelper/useHelper.tsx`, `test/browser/Raycaster.test.tsx` (new),
+`examples/src/demos/componentRegistry.tsx`, `component-status.json`, `component-status.generated.ts`
+
 ### Internal
 
 #### The `CurveModifier` story draws its curve with a `Line` (#2803)

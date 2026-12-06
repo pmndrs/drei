@@ -51,3 +51,33 @@ test('onLoad receives the textures keyed like the input record', async () => {
   expect(loaded.map).toBeInstanceOf(Texture)
   expect(loaded).toEqual(returned)
 })
+
+// The record was mapped in a memo keyed on `input`, which is usually an inline literal and so new on
+// every render: the hook returned a new object every render even when no texture had changed.
+test('the record keeps its identity across renders while its entries are unchanged', async () => {
+  const red = dataUrl('red')
+  const blue = dataUrl('blue')
+  const results: Record<string, Texture>[] = []
+  function Textures({ normal }: { normal: string }) {
+    results.push(useTexture({ map: red, normalMap: normal }))
+    return null
+  }
+  const render = (normal: string) =>
+    root.render(
+      <React.Suspense fallback={null}>
+        <Textures normal={normal} />
+      </React.Suspense>
+    )
+
+  render(blue)
+  await expect.poll(() => results.length).toBeGreaterThan(0)
+  const first = results.at(-1)!
+  render(blue)
+  await expect.poll(() => results.length).toBeGreaterThan(1)
+  expect(results.at(-1)).toBe(first)
+
+  // A changed entry gives a new record
+  render(red)
+  await expect.poll(() => results.at(-1)!.normalMap).toBe(first.map)
+  expect(results.at(-1)).not.toBe(first)
+})

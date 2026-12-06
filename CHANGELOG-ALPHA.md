@@ -402,6 +402,16 @@ only when it is a copy.
 **Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`,
 `src/webgpu/Effects/Outlines/Outlines.tsx`, `test/browser/Outlines.test.tsx`
 
+#### `useTexture` returns the same record while its textures are unchanged (#2849, #2768)
+
+The record form was mapped in a memo keyed on the input object, which is usually an inline literal
+(`useTexture({ map: '/a.png' })`) and so new on every render: the hook returned a new object on
+every render, and effects or memos that depended on it re-ran every time. It now returns the
+previous record while the keys and their textures are the same, and a new one when a key, a URL
+or a loaded texture changes. Array and string inputs are unchanged.
+
+**Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx`
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

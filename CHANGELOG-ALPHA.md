@@ -398,6 +398,19 @@ now, as in the WebGPU version.
 `src/webgpu/Helpers/useDepthBuffer/useDepthBuffer.ts`, `src/utils/drei-platform.ts`,
 `src/utils/drei-platform-webgpu.ts`, `test/browser/useDepthBuffer.test.tsx` (new)
 
+#### `Splat` says plainly that it is WebGL-only (#2803, #2818)
+
+`Splat` draws with a GLSL `ShaderMaterial` and reads the WebGL context and `WebGLRenderer`
+internals, so it cannot run on `WebGPURenderer`, and it will not be ported: it is now `wont-port`.
+It already refused a non-WebGL renderer before loading, but the message ("Splat requires
+WebGLRenderer. Import Canvas from @react-three/fiber/legacy.") did not say why or where `Splat` comes
+from. It now names `<Splat>`, the cause, and the fix: render it in a `Canvas` from
+`@react-three/fiber/legacy`, importing `Splat` from `@react-three/drei` or `/external` (it is not in
+`/legacy`, which does not re-export `external/`).
+
+**Files changed:** `src/external/Geometry/Splat/Splat.tsx`, `test/browser/Splat.test.tsx` (new),
+`component-overrides.json`
+
 #### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)
 
 `ScrollControls` measured its scroll length once, when it attached the scroll listener. If

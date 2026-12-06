@@ -4,8 +4,8 @@
     "components": 144,
     "agnostic": 108,
     "implemented": 27,
-    "todo": 3,
-    "wontPort": 6,
+    "todo": 2,
+    "wontPort": 7,
     "withStory": 108,
     "webgpuImplemented": 30,
     "webgpuWithStory": 15,
@@ -16,7 +16,7 @@
     "withRealTest": 1,
     "withDocs": 48,
     "agentOk": 1,
-    "humanOnly": 2
+    "humanOnly": 1
   },
   "components": [
     {
@@ -4126,9 +4126,9 @@
     {
       "name": "Splat",
       "category": "Geometry",
-      "classification": "todo",
-      "reason": "Root-exported from external/ and classified agnostic, but it is a raw GLSL ShaderMaterial and types THREE.WebGLRenderer into its public surface. The upstream technique is WebGL-only, so this is probably wont-port — but that needs deciding and writing down, plus a runtime error, rather than being left misclassified. Tracked in #2818.",
-      "assignee": "human-only",
+      "classification": "wont-port",
+      "reason": "A raw GLSL ShaderMaterial that also reads the WebGL context (MAX_TEXTURE_SIZE) and WebGLRenderer internals, after the upstream antimatter15/splat technique, which is WebGL-only. A WebGPU Gaussian splat renderer would be a new implementation, not a port. On a WebGPU Canvas <Splat> throws on mount, before loading, naming @react-three/fiber/legacy's Canvas. Decided in #2803 / #2818.",
+      "assignee": null,
       "trees": {
         "core": false,
         "legacy": false,

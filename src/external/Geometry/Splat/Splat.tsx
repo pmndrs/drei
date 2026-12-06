@@ -627,10 +627,19 @@ function pushDataBuffer(shared: SharedState, buffer: ArrayBufferLike, vertexCoun
   return matrices
 }
 
+const SPLAT_NEEDS_WEBGL =
+  'drei: <Splat> needs WebGLRenderer, but this Canvas renders with WebGPURenderer. Splat draws with a GLSL ' +
+  'ShaderMaterial and reads the WebGL context, and it has no WebGPU implementation (it will not be ported, #2818). ' +
+  "Render it inside a Canvas from '@react-three/fiber/legacy'; Splat itself is imported from '@react-three/drei' " +
+  "(or '@react-three/drei/external')."
+
 /**
  * A declarative abstraction around [antimatter15/splat](https://github.com/antimatter15/splat).
  * It supports re-use, multiple splats with correct depth sorting, splats can move and behave
  * as a regular object3d's, supports alphahash & alphatest, and stream-loading.
+ *
+ * WebGL only: render it inside a `Canvas` from `@react-three/fiber/legacy`. On the default (WebGPU)
+ * Canvas it throws on mount.
  *
  * @example Basic usage
  * ```jsx
@@ -656,15 +665,15 @@ export function Splat({
   chunkSize = 25000,
   ...props
 }: SplatProps) {
+  const anyRenderer = useThree((state) => state.renderer)
+  // Fail before anything loads: the material is GLSL and the loader reads the WebGL context
+  if (!(anyRenderer as { isWebGLRenderer?: boolean }).isWebGLRenderer) throw new Error(SPLAT_NEEDS_WEBGL)
+  const renderer = anyRenderer as WebGLRenderer
+
   extend({ SplatMaterial })
 
   const ref = React.useRef<TargetMesh>(null!)
-  const renderer = useThree((state) => state.renderer)
   const camera = useThree((state) => state.camera)
-
-  if (!('extensions' in renderer)) {
-    throw new Error('Splat requires WebGLRenderer. Import Canvas from @react-three/fiber/legacy.')
-  }
 
   // Shared state, globally memoized, the same url re-uses the same data
   const shared = useLoader(SplatLoader, src, (loader) => {

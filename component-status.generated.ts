@@ -139,7 +139,7 @@ export const componentStatus: Record<string, ComponentStatus> = {
   "Sky": {"name":"Sky","category":"Staging","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "SoftShadows": {"name":"SoftShadows","category":"Materials","classification":"implemented","rendererSupport":"dual","story":true,"test":true,"testAsserts":false,"docs":false,"legacy":true,"webgpu":true,"webgpuStory":false,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":true,"assignee":null,"reason":null},
   "Sparkles": {"name":"Sparkles","category":"Effects","classification":"implemented","rendererSupport":"dual","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":true,"webgpu":true,"webgpuStory":false,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":true,"assignee":null,"reason":null},
-  "Splat": {"name":"Splat","category":"Geometry","classification":"todo","rendererSupport":"universal","story":false,"test":true,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":"human-only","reason":"Root-exported from external/ and classified agnostic, but it is a raw GLSL ShaderMaterial and types THREE.WebGLRenderer into its public surface. The upstream technique is WebGL-only, so this is probably wont-port — but that needs deciding and writing down, plus a runtime error, rather than being left misclassified. Tracked in #2818."},
+  "Splat": {"name":"Splat","category":"Geometry","classification":"wont-port","rendererSupport":"universal","story":false,"test":true,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":"A raw GLSL ShaderMaterial that also reads the WebGL context (MAX_TEXTURE_SIZE) and WebGLRenderer internals, after the upstream antimatter15/splat technique, which is WebGL-only. A WebGPU Gaussian splat renderer would be a new implementation, not a port. On a WebGPU Canvas <Splat> throws on mount, before loading, naming @react-three/fiber/legacy's Canvas. Decided in #2803 / #2818."},
   "SpotLight": {"name":"SpotLight","category":"Staging","classification":"implemented","rendererSupport":"dual","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":true,"webgpu":true,"webgpuStory":false,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":true,"assignee":null,"reason":null},
   "SpotLightMaterial": {"name":"SpotLightMaterial","category":"Materials","classification":"implemented","rendererSupport":"dual","story":false,"test":true,"testAsserts":false,"docs":false,"legacy":true,"webgpu":true,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "SpriteAnimator": {"name":"SpriteAnimator","category":"Helpers","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
@@ -183,8 +183,8 @@ export const componentStatusTotals = {
   "components": 144,
   "agnostic": 108,
   "implemented": 27,
-  "todo": 3,
-  "wontPort": 6,
+  "todo": 2,
+  "wontPort": 7,
   "withStory": 108,
   "webgpuImplemented": 30,
   "webgpuWithStory": 15,
@@ -195,7 +195,7 @@ export const componentStatusTotals = {
   "withRealTest": 1,
   "withDocs": 48,
   "agentOk": 1,
-  "humanOnly": 2
+  "humanOnly": 1
 } as const
 
 /** Status for a component, or `undefined` if the audit does not know it. */

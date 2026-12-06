@@ -34,8 +34,7 @@
     "reason": "Lives in core/ and is exported from the root entry, but patches PointsMaterial fragment GLSL through onBeforeCompile, which NodeMaterial never calls. On WebGPU the points render as hard squares instead of antialiased circles — silently, with no error. Also reads renderer.capabilities, which three/webgpu Renderer does not have. Needs a TSL implementation. Tracked in #2818."
   },
   "Splat": {
-    "classification": "todo",
-    "assignee": "human-only",
-    "reason": "Root-exported from external/ and classified agnostic, but it is a raw GLSL ShaderMaterial and types THREE.WebGLRenderer into its public surface. The upstream technique is WebGL-only, so this is probably wont-port — but that needs deciding and writing down, plus a runtime error, rather than being left misclassified. Tracked in #2818."
+    "classification": "wont-port",
+    "reason": "A raw GLSL ShaderMaterial that also reads the WebGL context (MAX_TEXTURE_SIZE) and WebGLRenderer internals, after the upstream antimatter15/splat technique, which is WebGL-only. A WebGPU Gaussian splat renderer would be a new implementation, not a port. On a WebGPU Canvas <Splat> throws on mount, before loading, naming @react-three/fiber/legacy's Canvas. Decided in #2803 / #2818."
   }
 }

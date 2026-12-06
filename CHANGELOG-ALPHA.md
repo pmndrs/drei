@@ -296,6 +296,15 @@ MeshWobbleMaterial, ShadowAlpha, SpotLight and Stars in `src/legacy/`
 **Files changed:** `src/core/Staging/Bounds/Bounds.stories.tsx` (new), `component-status.json`,
 `component-status.generated.ts`
 
+#### The WebGL `GradientTexture` has a story (#2749)
+
+Only the WebGPU `GradientTexture` had stories. `Textures/GradientTexture` now shows the legacy one,
+linear and radial, with `stops`, `colors`, `type`, `size`, `width` and `innerCircleRadius` as
+controls. It is tagged `legacyOnly` and pinned to the WebGL renderer.
+
+**Files changed:** `src/legacy/Textures/GradientTexture/GradientTexture.stories.tsx` (new),
+`component-status.json`, `component-status.generated.ts`
+
 ### Features
 
 #### Three.js Inspector for R3F v10

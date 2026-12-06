@@ -1866,10 +1866,10 @@
       "agnosticButNot": false,
       "coverageByTree": {
         "legacy": {
-          "story": false,
+          "story": true,
           "test": true,
           "docs": true,
-          "exercised": false
+          "exercised": true
         },
         "webgpu": {
           "story": true,

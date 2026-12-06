@@ -324,6 +324,15 @@ destructuring: `children` was required, and `receiveShadow` and the group props 
 
 **Files changed:** `src/core/Staging/Backdrop/Backdrop.tsx`
 
+#### `useTexture` passes keyed textures to `onLoad` (#2696)
+
+With a record input (`useTexture({ map: ..., normalMap: ... }, onLoad)`), `onLoad` received the
+textures as an array in the record's order, though it is typed, and the hook returns, the record
+keyed by name. `onLoad` now receives the same keyed object the hook returns. Array and string
+inputs are unchanged.
+
+**Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx` (new)
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

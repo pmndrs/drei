@@ -715,7 +715,7 @@ export const components: DreiComponent[] = [
     description: 'Material helper for point rendering.',
     path: '/core/helpers/pointmaterial',
     component: PointMaterialDemo,
-    notes: 'very small on webgpu, needs concept refactor',
+    notes: '',
   },
   {
     name: 'PositionalAudio',

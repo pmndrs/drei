@@ -96,6 +96,48 @@ aliases `#three-addons` to the WebGL file whichever renderer is selected.
 `src/core/Staging/Sky/Sky.stories.tsx`, `src/core/Staging/Sky/Sky.docs.mdx`,
 `src/utils/three-addons.ts`, `src/utils/three-addons-webgpu.ts`
 
+#### `Points` and `PointMaterial` work on WebGPU; `Points` renders a `Sprite` there (#2818)
+
+On WebGPU every `<Points>` rendered as 1px dots: WebGPU point primitives have
+no size, and `WebGPURenderer` draws them at 1px on both backends (three's
+`PointsNodeMaterial` docs). `size` and `sizeAttenuation` did nothing, and
+`PointMaterial`'s round mask, an `onBeforeCompile` patch that `NodeMaterial`
+never calls, had nothing to cut. #2818 describes this as "hard squares"; on
+WebGPU they were 1px points.
+
+Both components now have a WebGPU implementation and are routed through
+`#drei-platform`, so the root and `/webgpu` get it and `/legacy` keeps the WebGL
+one:
+
+- `Points` on WebGPU draws one `THREE.Sprite`, instanced once per point, which
+  is how three documents sized points on WebGPU. Positions, colours and sizes
+  are per-instance attributes. If the material has no `positionNode`, `Points`
+  points it at the instance positions, so `<PointMaterial>`,
+  `<pointsMaterial>` and `PointsNodeMaterial` all work as children. Raycasting
+  is per point (same threshold semantics as `THREE.Points`), and frustum
+  culling is off by default because a Sprite culls on its origin.
+- `PointMaterial` on WebGPU is a `PointsNodeMaterial` with the same circle mask
+  in TSL, as an `opacityNode` on `uv()`. Inside a plain `<points>` it warns
+  once and draws 1px points, because that is all WebGPU can draw there.
+
+**Breaking on WebGPU:** the `Points` ref is a `THREE.Sprite`, not a
+`THREE.Points`. As on WebGL, the `size` attribute is uploaded but not read by
+`PointsMaterial`; read it with `sizeNode = attribute('size')`.
+
+Checked in Storybook on both builds: every WebGPU story (buffer, instances,
+selection with hover raycast, `PointMaterial`) and the WebGL ones. Unit tests
+for the raycast, the `positionNode` binding and the material run with
+`npx vitest run --config /dev/null <file> --environment node` and are not part
+of `yarn test`.
+
+**Files changed:** `src/core/Geometry/Points/Points.tsx`,
+`src/core/Helpers/PointMaterial/PointMaterial.tsx`,
+`src/legacy/Geometry/Points/*` (moved from core),
+`src/legacy/Materials/PointMaterial/*` (moved from core),
+`src/webgpu/Geometry/Points/*`, `src/webgpu/Materials/PointMaterial/*`,
+`src/utils/drei-platform.ts`, `src/utils/drei-platform-webgpu.ts`,
+`component-overrides.json`
+
 #### drei depends on `math` instead of the deprecated `maath` (#2874)
 
 [`math`](https://github.com/pmndrs/math) 0.1.0 replaces `maath`, by @smeng9. What users can notice:
@@ -766,6 +808,31 @@ reaches the screen is fully compiled on both renderers. Wrap it in a
 
 **Files changed:** `src/core/Loaders/Preload/Preload.tsx`,
 `src/core/Loaders/Preload/Preload.stories.tsx`
+
+#### `<Point>` hits report the right point and distance
+
+`PositionPoint.raycast` found the closest point on the ray in the parent's
+space but mapped it to world space with the point's own matrix, so the point's
+position was added twice: a `<Point>` at (1, 2, 3) hit by a ray from (1, 2, 10)
+reported `e.point` (2, 4, 6) and `e.distance` 4.58 instead of (1, 2, 3) and 7.
+r3f orders hits by distance, so with overlapping points an event could go to
+the wrong one. It now maps through the parent's matrix, scales the threshold
+by the parent as `THREE.Points` does, and skips the first undrawn point
+(`>=` instead of `>` against the draw count). Fixed in both implementations.
+
+**Files changed:** `src/legacy/Geometry/Points/Points.tsx`,
+`src/legacy/Geometry/Points/Points.test.ts` (new),
+`src/webgpu/Geometry/Points/Points.tsx`, `src/webgpu/Geometry/Points/Points.test.ts`
+
+#### `Points` colours are RGB with `stride={2}` on WebGL
+
+`PointsBuffer` on WebGL gave the `color` attribute an item size of `stride`, so
+with `stride={2}` each colour was read as two components and the colours came
+out wrong. Colours are now always RGB, as on WebGPU. The explicit `count` on
+the colour and size attributes is gone too; the size one divided by `stride`
+although sizes hold one value per point.
+
+**Files changed:** `src/legacy/Geometry/Points/Points.tsx`
 
 ### Fixes
 

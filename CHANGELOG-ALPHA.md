@@ -288,6 +288,14 @@ directly (MeshDistortMaterial and MeshWobbleMaterial `Ref`, SpotLight `Shadows`)
 **Files changed:** stories for AccumulativeShadows, ContactShadows, MeshDistortMaterial,
 MeshWobbleMaterial, ShadowAlpha, SpotLight and Stars in `src/legacy/`
 
+#### `Bounds` has a story (#2752)
+
+`Staging/Bounds` frames two meshes with `<Bounds fit clip observe>` and exposes `fit`, `clip`,
+`observe` and `margin` as controls. It renders under the build's renderer.
+
+**Files changed:** `src/core/Staging/Bounds/Bounds.stories.tsx` (new), `component-status.json`,
+`component-status.generated.ts`
+
 ### Features
 
 #### Three.js Inspector for R3F v10

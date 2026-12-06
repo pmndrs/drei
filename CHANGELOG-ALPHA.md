@@ -304,6 +304,17 @@ applies under `frameloop="demand"`. `occlude` arrays are compared item by item, 
 
 **Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`
 
+#### `TrackballControls` works under `frameloop="demand"` (#2756, #2745)
+
+three's `TrackballControls` applies input only in `update()`, which drei runs in `useFrame`, and
+dispatches `change` only from `update()`. Under `frameloop="demand"` nothing scheduled the first
+frame, so dragging and zooming did nothing. The controls now invalidate on `start` and on pointer
+moves during a drag; damping keeps the loop going through `change` until it settles, and an idle
+pointer still renders nothing.
+
+**Files changed:** `src/core/Controls/TrackballControls/TrackballControls.tsx`,
+`test/browser/TrackballControls.test.tsx` (new)
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

@@ -344,6 +344,19 @@ legacy and WebGPU, now redraw when any of them changes. As with `stops` already,
 **Files changed:** `src/legacy/Textures/GradientTexture/GradientTexture.tsx`,
 `src/webgpu/Textures/GradientTexture/GradientTexture.tsx`, `test/browser/GradientTexture.test.tsx` (new)
 
+#### `Outlines` disposes its creased geometry on unmount (#2912)
+
+The unmount cleanup read the outline group from its ref, which React has already cleared by then, so
+the creased copy of the parent's geometry leaked once per unmount (`renderer.info.memory.geometries`
+grew by one each time an outline was toggled off). Whether the outline held a copy was also decided
+from the current `angle`: switching `angle` to `0` leaked the copy, and switching from `0` to a
+crease angle disposed the parent mesh's own geometry. Both implementations, the GLSL one in
+`/experimental` and the WebGPU one, now keep the group from setup and dispose the outline geometry
+only when it is a copy.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`,
+`src/webgpu/Effects/Outlines/Outlines.tsx`, `test/browser/Outlines.test.tsx`
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

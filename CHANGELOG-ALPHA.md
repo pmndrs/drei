@@ -182,6 +182,15 @@ shows both, with the clip-space pass-through vertex stage the triangle needs.
 **Files changed:** `src/core/Helpers/Instances/Instances.stories.tsx`,
 `src/core/Geometry/ScreenQuad/ScreenQuad.stories.tsx`, `src/core/Geometry/ScreenQuad/ScreenQuad.tsx`
 
+#### The `Environment` "Ground" story uses each renderer's `ContactShadows` (#2803)
+
+The story imported the WebGL `ContactShadows` directly, so on the WebGPU build it logged
+`NodeBuilder: Material "MeshDepthMaterial" is not compatible` and `... "ShaderMaterial" is not
+compatible` and drew no shadow. `Environment` itself was fine. The story now picks the legacy or the
+WebGPU `ContactShadows` with `PlatformSwitch`.
+
+**Files changed:** `src/core/Staging/Environment/Environment.stories.tsx`
+
 #### Chromatic captures stories instead of timing out
 
 On Chromatic, 24 stories failed with "Component error" because capture timed out: load > 15 s or

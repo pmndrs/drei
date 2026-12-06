@@ -305,6 +305,19 @@ controls. It is tagged `legacyOnly` and pinned to the WebGL renderer.
 **Files changed:** `src/legacy/Textures/GradientTexture/GradientTexture.stories.tsx` (new),
 `component-status.json`, `component-status.generated.ts`
 
+#### Dead links in the docs (#2882)
+
+Four doc links pointed nowhere: in-page anchors on pages with no such heading (`useTrail` to
+`Trail`, `useSurfaceSampler` to `Sampler`) and repository paths written as if relative to the
+repository root (`CONTRIBUTING`, the `useGLTF` source line with the draco decoder version). They now
+use full URLs, and the repository links follow v11's layout (`devDocs/CONTRIBUTING.md`,
+`src/core/Loaders/useGLTF/useGLTF.tsx`). The `pmnd.rs/discord` link in `CONTRIBUTING`, which
+returns 404, now points to `discord.gg/poimandres`. The other links #2882 fixed are no longer in
+the v11 docs.
+
+**Files changed:** `docs/misc/trail-use-trail.mdx`, `docs/misc/use-surface-sampler.mdx`,
+`docs/getting-started/introduction.mdx`, `docs/loaders/gltf-use-gltf.mdx`, `devDocs/CONTRIBUTING.md`
+
 ### Features
 
 #### Three.js Inspector for R3F v10

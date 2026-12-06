@@ -14,7 +14,9 @@
 //   `size` is uploaded but, as on WebGL, PointsMaterial ignores it; read it in a
 //   custom material with `sizeNode = attribute('size')`.
 // - A Sprite raycasts as one quad and frustum-culls on its origin, so raycasting is
-//   reimplemented per point (Points.raycast semantics) and frustum culling is off.
+//   reimplemented per point (Points.raycast semantics) and frustum culling is off by
+//   default. With `frustumCulled` the cloud is culled on the bounding sphere of its
+//   points (three >= 0.186, where objects cull through intersectsFrustum()).
 
 import * as THREE from 'three/webgpu'
 import * as React from 'react'
@@ -33,9 +35,43 @@ declare module '@react-three/fiber' {
 /** @internal exported for tests */
 export const INSTANCE_POSITION = 'instancePosition'
 
+const _box = /* @__PURE__ */ new THREE.Box3()
+const _vertex = /* @__PURE__ */ new THREE.Vector3()
+
+function readInstance(positions: THREE.BufferAttribute | THREE.InterleavedBufferAttribute, index: number) {
+  return _vertex.set(positions.getX(index), positions.getY(index), positions.itemSize > 2 ? positions.getZ(index) : 0)
+}
+
+/**
+ * The geometry of a WebGPU `<Points>`: a unit quad drawn once per point. Its bounding
+ * sphere covers the drawn points (`instancePosition`, up to `instanceCount`) rather than
+ * the quad, so it is what `frustumCulled` tests against.
+ */
+export class PointsGeometry extends THREE.InstancedBufferGeometry {
+  computeBoundingSphere() {
+    const sphere = (this.boundingSphere ??= new THREE.Sphere())
+    const positions = this.getAttribute(INSTANCE_POSITION)
+    const count = positions ? Math.min(this.instanceCount, positions.count) : 0
+    if (count === 0) {
+      sphere.makeEmpty()
+      return
+    }
+
+    _box.makeEmpty()
+    for (let i = 0; i < count; i++) _box.expandByPoint(readInstance(positions, i))
+    _box.getCenter(sphere.center)
+
+    let maxRadiusSq = 0
+    for (let i = 0; i < count; i++) {
+      maxRadiusSq = Math.max(maxRadiusSq, sphere.center.distanceToSquared(readInstance(positions, i)))
+    }
+    sphere.radius = Math.sqrt(maxRadiusSq)
+  }
+}
+
 /** Unit quad matching THREE.Sprite's own geometry, as an instanced geometry. @internal */
-export function createQuadGeometry(): THREE.InstancedBufferGeometry {
-  const geometry = new THREE.InstancedBufferGeometry()
+export function createQuadGeometry(): PointsGeometry {
+  const geometry = new PointsGeometry()
   geometry.setIndex([0, 1, 2, 0, 2, 3])
   geometry.setAttribute(
     'position',
@@ -120,6 +156,25 @@ export function raycastInstances(this: THREE.Sprite, raycaster: THREE.Raycaster,
       object: this,
     })
   }
+}
+
+//* Frustum culling ==============================
+
+const _cullSphere = /* @__PURE__ */ new THREE.Sphere()
+
+/**
+ * Culls the cloud on the bounding sphere of its points; a Sprite culls on its own origin.
+ * The renderer calls this from three 0.186 on, and only when `frustumCulled` is set.
+ * The sphere is the geometry's, so it is computed once: after moving points in a buffer,
+ * call `geometry.computeBoundingSphere()`. Point size is not included, as on THREE.Points.
+ * @internal
+ */
+export function intersectsFrustumInstances(this: THREE.Sprite, frustum: THREE.Frustum | THREE.FrustumArray) {
+  const geometry = this.geometry
+  if (geometry.boundingSphere === null) geometry.computeBoundingSphere()
+  const sphere = geometry.boundingSphere!
+  if (sphere.isEmpty()) return false
+  return frustum.intersectsSphere(_cullSphere.copy(sphere).applyMatrix4(this.matrixWorld))
 }
 
 //* Instances ==============================
@@ -256,6 +311,8 @@ const PointsInstances: ForwardRefComponent<PointsInstancesProps, THREE.Sprite> =
       colors.needsUpdate = true
       sizes.needsUpdate = true
     }
+    // The points were just rewritten, so the sphere frustum culling tests is stale
+    if (parent.frustumCulled) geometry.computeBoundingSphere()
   })
 
   const api: Api = React.useMemo(
@@ -276,6 +333,7 @@ const PointsInstances: ForwardRefComponent<PointsInstancesProps, THREE.Sprite> =
       ref={parentRef}
       raycast={() => null}
       frustumCulled={false}
+      intersectsFrustum={intersectsFrustumInstances}
       geometry={geometry}
       material={defaultMaterial}
       {...props}
@@ -356,6 +414,7 @@ export const PointsBuffer: ForwardRefComponent<PointsBuffersProps, THREE.Sprite>
       ref={pointsRef}
       raycast={raycastInstances}
       frustumCulled={false}
+      intersectsFrustum={intersectsFrustumInstances}
       geometry={geometry}
       material={defaultMaterial}
       {...props}
@@ -371,6 +430,11 @@ export const PointsBuffer: ForwardRefComponent<PointsBuffersProps, THREE.Sprite>
  *
  * On WebGPU this renders one instanced THREE.Sprite rather than a THREE.Points,
  * because WebGPU point primitives are always 1px. The ref is that Sprite.
+ *
+ * Frustum culling is off by default. Pass `frustumCulled` to cull the cloud on the
+ * bounding sphere of its points (three 0.186 or later). With `<Point>` children the
+ * sphere follows them. With buffers it is computed once per set of arrays, as on
+ * THREE.Points: after moving points, call `ref.current.geometry.computeBoundingSphere()`.
  *
  * @example With buffers
  * ```jsx

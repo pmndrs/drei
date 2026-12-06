@@ -202,6 +202,25 @@ for a click selection now gets the same array from each.
 
 ### Features
 
+#### `Points` on WebGPU can be frustum culled on the bounds of its points
+
+WebGPU `<Points>` draws an instanced `Sprite`, and a Sprite is culled on its own origin, so
+culling stayed off. `frustumCulled` now culls the cloud on the bounding sphere of its points. It is
+still off by default.
+
+- With `<Point>` children the sphere follows the points every frame.
+- With buffers the sphere is computed once per set of arrays, as on `THREE.Points`. After moving
+  points, call `ref.current.geometry.computeBoundingSphere()`.
+- The sphere does not include the drawn point size, as on `THREE.Points`.
+- It needs three 0.186 or later, where objects are culled through `intersectsFrustum()`. On 0.185
+  `frustumCulled` still culls on the Sprite's origin.
+
+The geometry on the ref is now an `InstancedBufferGeometry` subclass whose `computeBoundingSphere()`
+covers the instance positions instead of the unit quad.
+
+**Files changed:** `src/webgpu/Geometry/Points/Points.tsx`,
+`src/webgpu/Geometry/Points/Points.test.ts`, `src/webgpu/Geometry/Points/Points.stories.tsx`
+
 #### `Raycaster` and `RaycasterHelper` (#2266, #2681)
 
 `<Raycaster origin direction near far helper />` is a `THREE.Raycaster` (the ref) with a declarative

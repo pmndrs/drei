@@ -160,6 +160,16 @@ for a click selection now gets the same array from each.
 
 ### Internal
 
+#### drei develops and tests against three 0.187
+
+`three` and `@types/three` move from 0.185 to 0.187 in drei's dev dependencies and in the example
+app. The peer range stays `three >=0.185`. `@types/three` 0.187 no longer declares
+`Inspector.init()`, which three removed in 0.186, so the WebGPU `Inspector` calls it through an
+optional internal type; on 0.185 it still runs.
+
+**Files changed:** `package.json`, `yarn.lock`, `examples/package.json`, `examples/yarn.lock`,
+`src/webgpu/Performance/Inspector/inspector-runtime.ts`
+
 #### The `CurveModifier` story draws its curve with a `Line` (#2803)
 
 The story drew the closed curve with a `LineLoop`, which `WebGPURenderer` does not support: every

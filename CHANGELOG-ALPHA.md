@@ -273,6 +273,16 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 
 ### Bug Fixes
 
+#### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)
+
+`ScrollControls` measured its scroll length once, when it attached the scroll listener. If
+something under the `Canvas` suspended, the canvas was hidden with `display: none` at that moment:
+the length read 0, the threshold went negative and the scene scrolled the opposite way. The
+length is now measured on every scroll.
+
+**Files changed:** `src/core/Controls/ScrollControls/ScrollControls.tsx`,
+`test/browser/ScrollControls.test.tsx` (new)
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

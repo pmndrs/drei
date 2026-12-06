@@ -164,10 +164,8 @@ for a click selection now gets the same array from each.
 
 The story drew the closed curve with a `LineLoop`, which `WebGPURenderer` does not support: every
 frame logged "Objects of type THREE.LineLoop are not supported". A closed `CatmullRomCurve3`'s points
-end where they start, so a plain `Line` draws the same loop on both renderers. The component itself
-still uses three's GLSL `Flow` on both builds, so on WebGPU the mesh is not bent. three's
-`CurveModifierGPU` `Flow` is not a drop-in: its `uniforms` are plain numbers rather than
-`{ value }` objects, so the documented `ref.current.uniforms.pathOffset.value = ...` would throw.
+end where they start, so a plain `Line` draws the same loop on both renderers. (The component did not
+bend the mesh on WebGPU either; see "`CurveModifier` bends the mesh on WebGPU" under Bug Fixes.)
 
 **Files changed:** `src/core/Geometry/CurveModifier/CurveModifier.stories.tsx`
 
@@ -427,6 +425,26 @@ now, as in the WebGPU version.
 `src/legacy/Helpers/useDepthBuffer/` (moved from `src/core/Helpers/useDepthBuffer/useDepthBuffer.ts`),
 `src/webgpu/Helpers/useDepthBuffer/useDepthBuffer.ts`, `src/utils/drei-platform.ts`,
 `src/utils/drei-platform-webgpu.ts`, `test/browser/useDepthBuffer.test.tsx` (new)
+
+#### `CurveModifier` bends the mesh on WebGPU
+
+`CurveModifier` used three's GLSL `Flow` (`CurveModifier.js`) on every build. It bends the mesh in an
+`onBeforeCompile` patch, which `WebGPURenderer` ignores, so on the default Canvas the mesh was drawn
+straight and `moveAlongCurve` did nothing. The `Flow` now resolves through `#drei-platform`: `/legacy`
+keeps the GLSL one, the WebGPU build gets three's TSL `Flow` (`CurveModifierGPU.js`) behind a small
+adapter. The TSL `Flow` keeps its uniforms as plain numbers (`uniforms.pathOffset = 0.5`); the adapter
+exposes each as a `{ value }` accessor over them, so the documented `ref.current.uniforms.pathOffset.value`
+and `moveAlongCurve()` work unchanged on both renderers.
+
+`CurveModifierRef` is now a drei interface instead of three's GLSL `Flow` class: the same members,
+with the uniforms typed (`spineLength` was missing from three's types) and `curveArray` typed as the
+curves it holds. On WebGPU `uniforms.spineTexture.value` is read-only, since the TSL shader samples the
+texture it was built with; the texture's contents still update through `updateCurve`.
+
+**Files changed:** `src/core/Geometry/CurveModifier/CurveModifier.tsx`,
+`src/webgpu/Geometry/CurveModifier/CurveModifierFlow.ts` (new), `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `test/browser/CurveModifier.test.tsx` (new),
+`CHANGELOG-ALPHA.md`
 
 #### `Splat` says plainly that it is WebGL-only (#2803, #2818)
 

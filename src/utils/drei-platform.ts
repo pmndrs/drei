@@ -50,6 +50,14 @@ export type { LineProps } from '../legacy/Geometry/Line'
 export { Segments, Segment, SegmentObject } from '../legacy/Geometry/Segments'
 export type { SegmentsProps, SegmentProps } from '../legacy/Geometry/Segments'
 
+//* Modifiers --------------------------------
+// three's GLSL Flow patches the material with onBeforeCompile. Its d.ts types curveArray as number[]
+// and leaves out spineLength, so it is typed here as the CurveModifierRef it is at runtime.
+import { Flow as GLSLFlow } from 'three/examples/jsm/modifiers/CurveModifier.js'
+import type { Mesh } from 'three'
+import type { CurveModifierRef } from '../core/Geometry/CurveModifier/CurveModifier'
+export const CurveModifierFlow = GLSLFlow as unknown as new (mesh: Mesh, numberOfCurves?: number) => CurveModifierRef
+
 //* Effects --------------------------------
 export { Trail, useTrail } from '../legacy/Effects/Trail'
 export type { TrailProps } from '../legacy/Effects/Trail'

@@ -273,6 +273,19 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 
 ### Bug Fixes
 
+#### `useGLTF` imports the meshopt decoder only when a model needs it (#2684)
+
+`useGLTF` imported three's `MeshoptDecoder` statically, so every app that used drei's GLTF loading
+carried the decoder and its embedded WASM (about 26 kB minified) in the main bundle, and compiled
+the WASM at startup, whether or not a model was meshopt-compressed. The loader now gets a small
+stand-in that imports the decoder on the first meshopt-compressed buffer. `meshopt` still defaults
+to `true`, `preload` and `extendLoader` behave as before, and the loader is still configured
+synchronously. In a Vite/esbuild consumer bundle the main chunk shrinks by 26 kB and the decoder
+becomes its own lazy chunk.
+
+**Files changed:** `src/core/Loaders/useGLTF/useGLTF.tsx`, `src/core/Loaders/useGLTF/useGLTF.docs.mdx`,
+`test/browser/useGLTF.test.tsx` (new)
+
 #### `Svg` keeps a user's `renderOrder` (#2137)
 
 `Svg` numbers its fill and stroke meshes `0, 1, 2, ...` so overlapping paths draw in document order,

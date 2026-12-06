@@ -441,6 +441,7 @@ previous record while the keys and their textures are the same, and a new one wh
 or a loaded texture changes. Array and string inputs are unchanged.
 
 **Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx`
+
 #### `useGLTF` imports the meshopt decoder only when a model needs it (#2684)
 
 `useGLTF` imported three's `MeshoptDecoder` statically, so every app that used drei's GLTF loading

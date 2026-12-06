@@ -24,6 +24,18 @@ export type TransformControlsProps = Omit<ThreeElement<typeof TransformControlsI
     showX?: boolean
     showY?: boolean
     showZ?: boolean
+    showXY?: boolean
+    showYZ?: boolean
+    showXZ?: boolean
+    showXYZE?: boolean
+    showE?: boolean
+    /** Bounds the attached object's position is clamped to while translating */
+    minX?: number
+    maxX?: number
+    minY?: number
+    maxY?: number
+    minZ?: number
+    maxZ?: number
     children?: React.ReactElement<THREE.Object3D>
     camera?: THREE.Camera
     onChange?: (e?: THREE.Event) => void
@@ -76,6 +88,17 @@ export const TransformControls: ForwardRefComponent<TransformControlsProps, Tran
         showX,
         showY,
         showZ,
+        showXY,
+        showYZ,
+        showXZ,
+        showXYZE,
+        showE,
+        minX,
+        maxX,
+        minY,
+        maxY,
+        minZ,
+        maxZ,
         ...props
       },
       ref
@@ -93,6 +116,8 @@ export const TransformControls: ForwardRefComponent<TransformControlsProps, Tran
         () => new TransformControlsImpl(explCamera, explDomElement),
         [explCamera, explDomElement]
       )
+      // The controls are not a scene object: what draws the gizmo is their helper
+      const helper = React.useMemo(() => controls.getHelper(), [controls])
       const group = React.useRef<THREE.Group>(null!)
 
       React.useLayoutEffect(() => {
@@ -172,7 +197,19 @@ export const TransformControls: ForwardRefComponent<TransformControlsProps, Tran
             showX={showX}
             showY={showY}
             showZ={showZ}
+            showXY={showXY}
+            showYZ={showYZ}
+            showXZ={showXZ}
+            showXYZE={showXYZE}
+            showE={showE}
+            minX={minX}
+            maxX={maxX}
+            minY={minY}
+            maxY={maxY}
+            minZ={minZ}
+            maxZ={maxZ}
           />
+          <primitive object={helper} />
           <group ref={group} {...props}>
             {children}
           </group>

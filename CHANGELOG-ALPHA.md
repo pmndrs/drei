@@ -442,6 +442,70 @@ or a loaded texture changes. Array and string inputs are unchanged.
 
 **Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx`
 
+#### `useGLTF` imports the meshopt decoder only when a model needs it (#2684)
+
+`useGLTF` imported three's `MeshoptDecoder` statically, so every app that used drei's GLTF loading
+carried the decoder and its embedded WASM (about 26 kB minified) in the main bundle, and compiled
+the WASM at startup, whether or not a model was meshopt-compressed. The loader now gets a small
+stand-in that imports the decoder on the first meshopt-compressed buffer. `meshopt` still defaults
+to `true`, `preload` and `extendLoader` behave as before, and the loader is still configured
+synchronously. In a Vite/esbuild consumer bundle the main chunk shrinks by 26 kB and the decoder
+becomes its own lazy chunk.
+
+**Files changed:** `src/core/Loaders/useGLTF/useGLTF.tsx`, `src/core/Loaders/useGLTF/useGLTF.docs.mdx`,
+`test/browser/useGLTF.test.tsx` (new)
+
+#### `Svg` keeps a user's `renderOrder` (#2137)
+
+`Svg` numbers its fill and stroke meshes `0, 1, 2, ...` so overlapping paths draw in document order,
+and that numbering overwrote any `renderOrder` the user gave, on `Svg` or in `fillMeshProps` /
+`strokeMeshProps`. The numbering now starts from that value: `<Svg renderOrder={10}>` gives
+`10, 11, 12, ...`, and `strokeMeshProps={{ renderOrder: 100 }}` lifts every stroke above the fills.
+Without a `renderOrder` the output is unchanged.
+
+**Files changed:** `src/core/Helpers/Svg/Svg.tsx`, `test/browser/Svg.test.tsx` (new)
+
+#### `TransformControls` shows its gizmo again
+
+Since three r169 `TransformControls` is no longer a scene object: the gizmo is the object returned
+by `controls.getHelper()`. v11 moved from three-stdlib's controls to three's own and only mounted
+the controls, so nothing was drawn and there were no handles to drag. The helper is now part of
+the scene.
+
+**Files changed:** `src/core/Gizmos/TransformControls/TransformControls.tsx`,
+`test/browser/TransformControls.test.tsx`
+
+#### `TransformControls` passes `minX`/`maxX`/... and the plane toggles to the controls (#2337)
+
+three's `TransformControls` clamps a translated object to `minX`/`maxX`/`minY`/`maxY`/`minZ`/`maxZ`
+and hides plane handles with `showXY`/`showYZ`/`showXZ`/`showXYZE`/`showE`, but drei spread those
+props onto the group it wraps the children in, so they had no effect. They now go to the controls
+and are typed (`@types/three` spells one of them `minx`).
+
+**Files changed:** `src/core/Gizmos/TransformControls/TransformControls.tsx`,
+`test/browser/TransformControls.test.tsx` (new)
+
+#### `SpriteAnimator` loads image-only sprite sheets again (#2251)
+
+`<SpriteAnimator textureImageURL="sheet.png" numberOfFrames={8} />` rendered nothing: the component
+loaded only when `textureDataURL` was set as well, although `useSpriteLoader` splits a sheet without
+JSON into `numberOfFrames`. It now loads whenever `textureImageURL` is set, and an `Image only` story
+shows it.
+
+**Files changed:** `src/core/Helpers/SpriteAnimator/SpriteAnimator.tsx`,
+`src/core/Helpers/SpriteAnimator/SpriteAnimator.stories.tsx`, `test/browser/SpriteAnimator.test.tsx` (new)
+
+#### `GizmoHelper` orbits the controls target, not the world origin (#2374)
+
+Clicking a gizmo axis measured the camera's distance to a module-level `Vector3` that was never
+assigned, so with the target (controls target or `onTarget`) off the origin the camera landed at
+its distance from `(0, 0, 0)` and drifted further with every click. The tween now keeps the
+camera's distance to the focus point. `GizmoHelper` without default controls also no longer throws
+every frame of a tween (`state.controls` is `null` then).
+
+**Files changed:** `src/core/Gizmos/gizmo/GizmoHelper.tsx`, `test/browser/GizmoHelper.test.tsx` (new),
+`vite.config.mts`
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

@@ -52,6 +52,10 @@ If you want to use your own draco decoder globally, you can pass it through:
 useGLTF.setDecoderPath(path)
 ```
 
+### meshopt (decompression)
+
+`meshopt` is on by default. drei imports three's meshopt decoder dynamically, the first time a model with meshopt-compressed buffers loads, so bundlers that split dynamic imports (Vite, webpack, esbuild) keep it out of your main bundle.
+
 ### `extendLoader`
 
 If for example your model [`facecap.glb`](https://github.com/mrdoob/three.js/blob/master/examples/models/gltf/facecap.glb) needs KTX2 textures, you can `extendLoader`:

@@ -104,14 +104,15 @@ These shared components are built for each renderer. Use the root entry with Web
 - All controls: `OrbitControls`, `MapControls`, `TrackballControls`, etc.
 - Staging: `Environment`, `Float`, `Sky`, `Stage`, `Grid`, etc.
 - Geometry: `Line`, `Capsule`, `RoundedBox`, `Text3D`, `Points`, etc.
-- Helpers: `Html`, `Text`, `PositionalAudio`, `Gizmos`, etc.
+- Helpers: `Html`, `PositionalAudio`, `Gizmos`, etc.
 - All loaders and hooks
 
 **External:**
 
 - `Bvh` (three-mesh-bvh)
 - `CameraControls` (camera-controls)
-- `Facemesh`, `Splat`, `FaceLandmarker`
+- `Facemesh`, `FaceLandmarker`
+- `Splat`, which is WebGL-only (see below)
 
 **Experimental:**
 
@@ -145,9 +146,22 @@ These components have separate implementations for each renderer:
 - `AccumulativeShadows`
 - And more...
 
-**WebGL only (no WebGPU version):**
+### WebGL-only in v11
 
-- `Stars`: import it from `@react-three/drei/legacy`. On WebGPU, use [`@pmndrs/sky`](https://github.com/pmndrs/sky), which has a star field.
+These have no WebGPU implementation. Use them with `Canvas` from `@react-three/fiber/legacy`. All but
+`Splat` are exported only from `@react-three/drei/legacy`, so a root or `/webgpu` import of them
+fails to resolve rather than rendering wrongly.
+
+| Component            | Import from                                                         | Why, and the WebGPU alternative                                                                                   |
+| -------------------- | ------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `Stars`              | `@react-three/drei/legacy`                                          | On WebGPU use [`@pmndrs/sky`](https://github.com/pmndrs/sky), which has a star field.                             |
+| `Effects`            | `@react-three/drei/legacy`                                          | Wraps three-stdlib's WebGL `EffectComposer`. On WebGPU use three's `RenderPipeline` (`useRenderPipeline` in r3f). |
+| `AsciiRenderer`      | `@react-three/drei/legacy`                                          | Wraps three-stdlib's WebGL `AsciiEffect`.                                                                         |
+| `shaderMaterial`     | `@react-three/drei/legacy`                                          | A GLSL `ShaderMaterial` factory. On WebGPU write the material in TSL.                                             |
+| `useBoxProjectedEnv` | `@react-three/drei/legacy`                                          | Patches material GLSL through `onBeforeCompile`, which node materials never call.                                 |
+| `ShadowAlpha`        | `@react-three/drei/legacy`                                          | Patches the depth material's GLSL through `onBeforeCompile`.                                                      |
+| `Text`               | `@react-three/drei/legacy`                                          | Returns for both renderers through `@pmndrs/glyph` (#2658).                                                       |
+| `Splat`              | `@react-three/drei` or `@react-three/drei/external` (not `/legacy`) | GLSL and the WebGL context. On a WebGPU Canvas it throws on mount and says so.                                    |
 
 ---
 

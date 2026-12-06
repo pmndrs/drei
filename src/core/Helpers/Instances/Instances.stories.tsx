@@ -1,7 +1,26 @@
 import * as React from 'react'
-import { Euler, MathUtils, Mesh, ShaderMaterial, Vector3 } from 'three'
+import { Euler, MathUtils, Mesh, ShaderMaterial, Vector3, type Material } from 'three'
+import { MeshBasicNodeMaterial } from 'three/webgpu'
+import {
+  Discard,
+  Fn,
+  attribute,
+  clamp as clampNode,
+  cos,
+  dot,
+  mix,
+  normalGeometry,
+  normalize,
+  positionWorld,
+  sin,
+  smoothstep,
+  uniform,
+  vec3,
+  vec4,
+} from 'three/tsl'
 // import { StoryObj } from '@storybook/react-vite'
 import { Setup } from '@sb/Setup'
+import { PlatformSwitch } from '@sb/components/PlatformSwitch'
 
 import { useGLTF, Instances, Instance, createInstances, InstancedAttribute } from 'drei'
 import { useFrame } from '@react-three/fiber'
@@ -74,11 +93,9 @@ const Suzanne = () => {
   return <SuzaneInstnace ref={ref} position={instancePosition} rotation={instanceRotation} reveal={0} />
 }
 
-function SuzanneInstances() {
-  const { nodes } = useGLTF('suzanne.glb', true) as any
-
-  const SuzanneMesh = nodes['Suzanne'] as Mesh
-
+// Instances is renderer-agnostic; the reveal shader is not. WebGLRenderer gets it in GLSL,
+// WebGPURenderer the same shader in TSL.
+function GLSLSuzanneInstances() {
   const suzanneMaterial = React.useMemo(
     () =>
       new ShaderMaterial({
@@ -143,8 +160,46 @@ function SuzanneInstances() {
     suzanneMaterial.uniforms.uTime.value = elapsed
   })
 
+  return <SuzanneField material={suzanneMaterial} />
+}
+
+function TSLSuzanneInstances() {
+  const [{ material, time }] = React.useState(() => {
+    const time = uniform(0)
+    const material = new MeshBasicNodeMaterial({ transparent: true })
+    material.colorNode = Fn(() => {
+      const reveal = attribute<'float'>('reveal', 'float')
+      const p = positionWorld.mul(4)
+      const d = sin(p.x.add(time.mul(1.2)))
+        .mul(cos(p.y))
+        .mul(sin(p.z))
+        .mul(0.5)
+        .add(0.5)
+      const revealed = smoothstep(d.sub(0.05), d, reveal)
+      const revealedAlpha = smoothstep(d.sub(0.1), d.sub(0.05), revealed)
+      const lambert = clampNode(dot(normalGeometry, normalize(vec3(1, 1, 1))), 0, 1)
+      const result = mix(vec3(1, 77 / 255, 0), vec3(lambert), revealed)
+      Discard(revealedAlpha.lessThan(0.01))
+      return vec4(result, revealedAlpha)
+    })()
+    return { material, time }
+  })
+  React.useEffect(() => () => material.dispose(), [material])
+
+  useFrame(({ elapsed }) => {
+    time.value = elapsed
+  })
+
+  return <SuzanneField material={material} />
+}
+
+function SuzanneField({ material }: { material: Material }) {
+  const { nodes } = useGLTF('suzanne.glb', true) as any
+
+  const SuzanneMesh = nodes['Suzanne'] as Mesh
+
   return (
-    <SuzaneInstances limit={1000} geometry={SuzanneMesh.geometry} material={suzanneMaterial}>
+    <SuzaneInstances limit={1000} geometry={SuzanneMesh.geometry} material={material}>
       <InstancedAttribute name="reveal" defaultValue={[1]} />
 
       {Array.from({ length: 1000 }, (_, i) => (
@@ -152,6 +207,10 @@ function SuzanneInstances() {
       ))}
     </SuzaneInstances>
   )
+}
+
+function SuzanneInstances() {
+  return <PlatformSwitch legacy={<GLSLSuzanneInstances />} webgpu={<TSLSuzanneInstances />} />
 }
 
 export const InstancesSt = () => <HelmetInstances />

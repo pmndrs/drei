@@ -1,5 +1,5 @@
 import React, { ComponentProps } from 'react'
-import { BufferGeometry, CatmullRomCurve3, LineBasicMaterial, LineLoop, Vector3 } from 'three'
+import { BufferGeometry, CatmullRomCurve3, Line, LineBasicMaterial, Vector3 } from 'three'
 import { FontLoader } from 'three/examples/jsm/loaders/FontLoader.js'
 import { TextGeometry, TextGeometryParameters } from 'three/examples/jsm/geometries/TextGeometry.js'
 import { extend, useFrame, useLoader } from '@react-three/fiber'
@@ -55,9 +55,10 @@ function CurvedText(props: ComponentProps<typeof CurveModifier>) {
 
   const curve = React.useMemo(() => new CatmullRomCurve3(handlePos, true, 'centripetal'), [handlePos])
 
+  // A closed curve's points end where they start, so a plain Line draws the loop. WebGPURenderer
+  // does not support LineLoop.
   const line = React.useMemo(
-    () =>
-      new LineLoop(new BufferGeometry().setFromPoints(curve.getPoints(50)), new LineBasicMaterial({ color: 0x00ff00 })),
+    () => new Line(new BufferGeometry().setFromPoints(curve.getPoints(50)), new LineBasicMaterial({ color: 0x00ff00 })),
     [curve]
   )
 

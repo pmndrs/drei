@@ -126,6 +126,27 @@ aliases `#three-addons` to the WebGL file whichever renderer is selected.
 `docs/abstractions/image.mdx`, `examples/package.json`, `examples/yarn.lock`,
 `examples/src/demos/core/controls/FaceControls.tsx`
 
+#### `Bounds` frames perspective cameras closer (#2900)
+
+`Bounds` computed the perspective fit distance with `Math.atan` where the framing formula needs
+`Math.tan`, so `fit` and `reset()` stopped the camera further away than `margin` asks for. It now
+uses `tan`: with the same `margin` the camera ends closer and the object fills more of the view, by
+a factor that grows with the field of view:
+
+| fov | old distance, relative to the new one | camera now closer by |
+| --- | ------------------------------------- | -------------------- |
+| 35  | 1.06 ×                                | 6%                   |
+| 50  | 1.13 ×                                | 12%                  |
+| 75  | 1.32 ×                                | 24%                  |
+| 90  | 1.50 ×                                | 33%                  |
+
+With r3f v10's default camera (fov 50) that is 12%; at fov 75, r3f v9's default, 24%. The same
+distance feeds `clip()` (camera `near`/`far`, `controls.maxDistance`) and `getSize().distance`, so
+those shrink by the same factor. Orthographic cameras are unchanged. To keep the old framing,
+multiply `margin` by the factor in the second column for your fov.
+
+**Files changed:** `src/core/Staging/Bounds/Bounds.tsx`, `test/browser/Bounds.test.tsx` (new)
+
 ### Internal
 
 #### Chromatic captures stories instead of timing out

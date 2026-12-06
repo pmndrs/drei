@@ -4,18 +4,23 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup } from '@sb/Setup'
 
-import { Point, Points, PointMaterial } from 'drei'
-import { shaderMaterial } from '../../../legacy/Materials/shaderMaterial/shaderMaterial'
-import { extend, useFrame, useThree } from '@react-three/fiber'
+import { Point, Points } from './Points'
+import { PointMaterial } from '@legacy/Materials/PointMaterial'
+import { shaderMaterial } from '../../Materials/shaderMaterial/shaderMaterial'
+import { extend, useFrame, useThree } from '@react-three/fiber/legacy'
 
 import { lerp, quat, remap, vec3, type Quat, type Vec3 } from 'math'
 
 export default {
   title: 'Geometry/Points',
+  tags: ['legacyOnly'],
   component: Points,
+  // Each scene builds its own buffers and spreads args over them, so a Controls value
+  // (stride, positions, ...) would only replace them with nonsense.
+  parameters: { controls: { disable: true } },
   decorators: [
     (Story, context) => (
-      <Setup renderer={context.globals.renderer} cameraPosition={new Vector3(10, 10, 10)}>
+      <Setup renderer={context.globals.renderer} limitedTo="legacy" cameraPosition={new Vector3(10, 10, 10)}>
         <Story />
       </Setup>
     ),
@@ -148,8 +153,9 @@ function BasicPointsInstancesScene(props: React.ComponentProps<typeof Points>) {
   return (
     <>
       <Points {...props}>
-        {points.map((p) => (
+        {points.map((p, i) => (
           <PointEvent
+            key={i}
             position={p as [number, number, number]}
             color={p as [number, number, number]}
             size={Math.random() * 0.5 + 0.1}

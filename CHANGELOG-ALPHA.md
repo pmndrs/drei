@@ -96,6 +96,48 @@ aliases `#three-addons` to the WebGL file whichever renderer is selected.
 `src/core/Staging/Sky/Sky.stories.tsx`, `src/core/Staging/Sky/Sky.docs.mdx`,
 `src/utils/three-addons.ts`, `src/utils/three-addons-webgpu.ts`
 
+#### `Points` and `PointMaterial` work on WebGPU; `Points` renders a `Sprite` there (#2818)
+
+On WebGPU every `<Points>` rendered as 1px dots: WebGPU point primitives have
+no size, and `WebGPURenderer` draws them at 1px on both backends (three's
+`PointsNodeMaterial` docs). `size` and `sizeAttenuation` did nothing, and
+`PointMaterial`'s round mask, an `onBeforeCompile` patch that `NodeMaterial`
+never calls, had nothing to cut. #2818 describes this as "hard squares"; on
+WebGPU they were 1px points.
+
+Both components now have a WebGPU implementation and are routed through
+`#drei-platform`, so the root and `/webgpu` get it and `/legacy` keeps the WebGL
+one:
+
+- `Points` on WebGPU draws one `THREE.Sprite`, instanced once per point, which
+  is how three documents sized points on WebGPU. Positions, colours and sizes
+  are per-instance attributes. If the material has no `positionNode`, `Points`
+  points it at the instance positions, so `<PointMaterial>`,
+  `<pointsMaterial>` and `PointsNodeMaterial` all work as children. Raycasting
+  is per point (same threshold semantics as `THREE.Points`), and frustum
+  culling is off by default because a Sprite culls on its origin.
+- `PointMaterial` on WebGPU is a `PointsNodeMaterial` with the same circle mask
+  in TSL, as an `opacityNode` on `uv()`. Inside a plain `<points>` it warns
+  once and draws 1px points, because that is all WebGPU can draw there.
+
+**Breaking on WebGPU:** the `Points` ref is a `THREE.Sprite`, not a
+`THREE.Points`. As on WebGL, the `size` attribute is uploaded but not read by
+`PointsMaterial`; read it with `sizeNode = attribute('size')`.
+
+Checked in Storybook on both builds: every WebGPU story (buffer, instances,
+selection with hover raycast, `PointMaterial`) and the WebGL ones. Unit tests
+for the raycast, the `positionNode` binding and the material run with
+`npx vitest run --config /dev/null <file> --environment node` and are not part
+of `yarn test`.
+
+**Files changed:** `src/core/Geometry/Points/Points.tsx`,
+`src/core/Helpers/PointMaterial/PointMaterial.tsx`,
+`src/legacy/Geometry/Points/*` (moved from core),
+`src/legacy/Materials/PointMaterial/*` (moved from core),
+`src/webgpu/Geometry/Points/*`, `src/webgpu/Materials/PointMaterial/*`,
+`src/utils/drei-platform.ts`, `src/utils/drei-platform-webgpu.ts`,
+`component-overrides.json`
+
 #### drei depends on `math` instead of the deprecated `maath` (#2874)
 
 [`math`](https://github.com/pmndrs/math) 0.1.0 replaces `maath`, by @smeng9. What users can notice:
@@ -158,7 +200,35 @@ for a click selection now gets the same array from each.
 
 **Files changed:** `src/core/UI/Select/Select.tsx`, `test/browser/Select.test.tsx` (new)
 
+### Features
+
+#### `Raycaster` and `RaycasterHelper` (#2266, #2681)
+
+`<Raycaster origin direction near far helper />` is a `THREE.Raycaster` (the ref) with a declarative
+ray. With `helper` (`true` or `[numberOfHitsToVisualize]`) it tests the ray against the scene every
+frame and draws it: the origin turns green on a hit and red on a miss, squares mark `near` and
+`far`, and a dot marks each hit. `RaycasterHelper` is exported for raycasters you drive yourself, and
+`useHelper` now accepts a ref to whatever the helper's constructor takes first, so
+`useHelper(raycasterRef, RaycasterHelper)` type-checks. The helper is drei's own copy of
+`@gsimone/three-raycaster-helper` built from `Line`, `Mesh` and `InstancedMesh` with basic
+materials, so it is in core and works on both renderers; no dependency is added. Ported from
+@abernier's draft #2266.
+
+**Files changed:** `src/core/Gizmos/Raycaster/` (new), `src/core/Gizmos/index.ts`,
+`src/core/Gizmos/useHelper/useHelper.tsx`, `test/browser/Raycaster.test.tsx` (new),
+`examples/src/demos/componentRegistry.tsx`, `component-status.json`, `component-status.generated.ts`
+
 ### Internal
+
+#### drei develops and tests against three 0.187
+
+`three` and `@types/three` move from 0.185 to 0.187 in drei's dev dependencies and in the example
+app. The peer range stays `three >=0.185`. `@types/three` 0.187 no longer declares
+`Inspector.init()`, which three removed in 0.186, so the WebGPU `Inspector` calls it through an
+optional internal type; on 0.185 it still runs.
+
+**Files changed:** `package.json`, `yarn.lock`, `examples/package.json`, `examples/yarn.lock`,
+`src/webgpu/Performance/Inspector/inspector-runtime.ts`
 
 #### The `CurveModifier` story draws its curve with a `Line` (#2803)
 
@@ -756,6 +826,31 @@ reaches the screen is fully compiled on both renderers. Wrap it in a
 
 **Files changed:** `src/core/Loaders/Preload/Preload.tsx`,
 `src/core/Loaders/Preload/Preload.stories.tsx`
+
+#### `<Point>` hits report the right point and distance
+
+`PositionPoint.raycast` found the closest point on the ray in the parent's
+space but mapped it to world space with the point's own matrix, so the point's
+position was added twice: a `<Point>` at (1, 2, 3) hit by a ray from (1, 2, 10)
+reported `e.point` (2, 4, 6) and `e.distance` 4.58 instead of (1, 2, 3) and 7.
+r3f orders hits by distance, so with overlapping points an event could go to
+the wrong one. It now maps through the parent's matrix, scales the threshold
+by the parent as `THREE.Points` does, and skips the first undrawn point
+(`>=` instead of `>` against the draw count). Fixed in both implementations.
+
+**Files changed:** `src/legacy/Geometry/Points/Points.tsx`,
+`src/legacy/Geometry/Points/Points.test.ts` (new),
+`src/webgpu/Geometry/Points/Points.tsx`, `src/webgpu/Geometry/Points/Points.test.ts`
+
+#### `Points` colours are RGB with `stride={2}` on WebGL
+
+`PointsBuffer` on WebGL gave the `color` attribute an item size of `stride`, so
+with `stride={2}` each colour was read as two components and the colours came
+out wrong. Colours are now always RGB, as on WebGPU. The explicit `count` on
+the colour and size attributes is gone too; the size one divided by `stride`
+although sizes hold one value per point.
+
+**Files changed:** `src/legacy/Geometry/Points/Points.tsx`
 
 ### Fixes
 

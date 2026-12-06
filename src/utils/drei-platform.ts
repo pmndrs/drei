@@ -62,4 +62,11 @@ export const CurveModifierFlow = GLSLFlow as unknown as new (mesh: Mesh, numberO
 export { Trail, useTrail } from '../legacy/Effects/Trail'
 export type { TrailProps } from '../legacy/Effects/Trail'
 
+//* Points --------------------------------
+// WebGPU point primitives are always 1px, so the WebGPU build draws instanced sprites.
+export { Points, PointsBuffer, Point, PositionPoint } from '../legacy/Geometry/Points'
+export type { PointsBuffersProps, PointsInstancesProps } from '../legacy/Geometry/Points'
+export { PointMaterial, PointMaterialImpl } from '../legacy/Materials/PointMaterial'
+export type { PointMaterialProps } from '../legacy/Materials/PointMaterial'
+
 // Add more split components here as needed

@@ -715,7 +715,7 @@ export const components: DreiComponent[] = [
     description: 'Material helper for point rendering.',
     path: '/core/helpers/pointmaterial',
     component: PointMaterialDemo,
-    notes: 'very small on webgpu, needs concept refactor',
+    notes: '',
   },
   {
     name: 'PositionalAudio',
@@ -768,6 +768,14 @@ export const components: DreiComponent[] = [
     title: 'useHelper',
     description: 'Attach Three.js helpers to objects.',
     path: '/core/helpers/usehelper',
+    notes: '',
+  },
+  {
+    name: 'Raycaster',
+    category: 'Helpers',
+    title: 'Raycaster',
+    description: 'Declarative raycaster that draws its ray and hits each frame.',
+    path: '/core/helpers/raycaster',
     notes: '',
   },
   {

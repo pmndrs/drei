@@ -1,22 +1,22 @@
 {
   "generated": "derived from the filesystem by scripts/audit-components.js — do not hand-edit",
   "totals": {
-    "components": 144,
-    "agnostic": 108,
+    "components": 145,
+    "agnostic": 110,
     "implemented": 27,
-    "todo": 2,
+    "todo": 1,
     "wontPort": 7,
-    "withStory": 108,
-    "webgpuImplemented": 30,
-    "webgpuWithStory": 15,
-    "webgpuExercised": 29,
+    "withStory": 109,
+    "webgpuImplemented": 32,
+    "webgpuWithStory": 16,
+    "webgpuExercised": 31,
     "webgpuCopies": 0,
     "agnosticButNot": 0,
-    "withTestFile": 55,
-    "withRealTest": 1,
-    "withDocs": 48,
+    "withTestFile": 56,
+    "withRealTest": 3,
+    "withDocs": 49,
     "agentOk": 1,
-    "humanOnly": 1
+    "humanOnly": 0
   },
   "components": [
     {
@@ -3173,64 +3173,39 @@
     {
       "name": "PointMaterial",
       "category": "Helpers",
-      "classification": "todo",
-      "reason": "Lives in core/ and is exported from the root entry, but patches PointsMaterial fragment GLSL through onBeforeCompile, which NodeMaterial never calls. On WebGPU the points render as hard squares instead of antialiased circles — silently, with no error. Also reads renderer.capabilities, which three/webgpu Renderer does not have. Needs a TSL implementation. Tracked in #2818.",
-      "assignee": "human-only",
-      "trees": {
-        "core": true,
-        "legacy": false,
-        "webgpu": false,
-        "external": false,
-        "experimental": false
-      },
-      "story": false,
-      "test": true,
-      "testAsserts": false,
-      "exercised": false,
-      "docs": false,
-      "webgpuIsCopy": false,
-      "agnosticButNot": false,
-      "coverageByTree": {
-        "core": {
-          "story": false,
-          "test": true,
-          "docs": false,
-          "exercised": false
-        }
-      },
-      "shaderRisk": {
-        "glsl": true,
-        "onBeforeCompile": true,
-        "shaderMaterial": false
-      },
-      "paths": {
-        "core": "src/core/Helpers/PointMaterial"
-      }
-    },
-    {
-      "name": "Points",
-      "category": "Geometry",
       "classification": "agnostic",
       "reason": null,
       "assignee": null,
       "trees": {
         "core": true,
-        "legacy": false,
-        "webgpu": false,
+        "legacy": true,
+        "webgpu": true,
         "external": false,
         "experimental": false
       },
-      "story": true,
-      "test": false,
-      "testAsserts": false,
+      "story": false,
+      "test": true,
+      "testAsserts": true,
       "exercised": true,
       "docs": false,
       "webgpuIsCopy": false,
       "agnosticButNot": false,
       "coverageByTree": {
         "core": {
-          "story": true,
+          "story": false,
           "test": false,
+          "docs": false,
+          "exercised": false
+        },
+        "legacy": {
+          "story": false,
+          "test": true,
+          "docs": false,
+          "exercised": true
+        },
+        "webgpu": {
+          "story": false,
+          "test": true,
           "docs": false,
           "exercised": true
         }
@@ -3241,7 +3216,60 @@
         "shaderMaterial": false
       },
       "paths": {
-        "core": "src/core/Geometry/Points"
+        "core": "src/core/Helpers/PointMaterial",
+        "legacy": "src/legacy/Materials/PointMaterial",
+        "webgpu": "src/webgpu/Materials/PointMaterial"
+      }
+    },
+    {
+      "name": "Points",
+      "category": "Geometry",
+      "classification": "agnostic",
+      "reason": null,
+      "assignee": null,
+      "trees": {
+        "core": true,
+        "legacy": true,
+        "webgpu": true,
+        "external": false,
+        "experimental": false
+      },
+      "story": true,
+      "test": true,
+      "testAsserts": true,
+      "exercised": true,
+      "docs": false,
+      "webgpuIsCopy": false,
+      "agnosticButNot": false,
+      "coverageByTree": {
+        "core": {
+          "story": false,
+          "test": false,
+          "docs": false,
+          "exercised": false
+        },
+        "legacy": {
+          "story": true,
+          "test": true,
+          "docs": false,
+          "exercised": true
+        },
+        "webgpu": {
+          "story": true,
+          "test": true,
+          "docs": false,
+          "exercised": true
+        }
+      },
+      "shaderRisk": {
+        "glsl": false,
+        "onBeforeCompile": false,
+        "shaderMaterial": false
+      },
+      "paths": {
+        "core": "src/core/Geometry/Points",
+        "legacy": "src/legacy/Geometry/Points",
+        "webgpu": "src/webgpu/Geometry/Points"
       }
     },
     {
@@ -3390,6 +3418,43 @@
       },
       "paths": {
         "core": "src/core/Geometry/QuadraticBezierLine"
+      }
+    },
+    {
+      "name": "Raycaster",
+      "category": "Gizmos",
+      "classification": "agnostic",
+      "reason": null,
+      "assignee": null,
+      "trees": {
+        "core": true,
+        "legacy": false,
+        "webgpu": false,
+        "external": false,
+        "experimental": false
+      },
+      "story": true,
+      "test": false,
+      "testAsserts": false,
+      "exercised": true,
+      "docs": true,
+      "webgpuIsCopy": false,
+      "agnosticButNot": false,
+      "coverageByTree": {
+        "core": {
+          "story": true,
+          "test": false,
+          "docs": true,
+          "exercised": true
+        }
+      },
+      "shaderRisk": {
+        "glsl": false,
+        "onBeforeCompile": false,
+        "shaderMaterial": false
+      },
+      "paths": {
+        "core": "src/core/Gizmos/Raycaster"
       }
     },
     {

@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Points, OrbitControls } from '@react-three/drei/core'
 import { ExampleCard } from '../../../components/ExampleCard'
 import { CanvasWithToggle } from '@ex/components/PlatformSwitch'
@@ -5,12 +6,12 @@ import { CanvasWithToggle } from '@ex/components/PlatformSwitch'
 //* Points Demo ==============================
 
 function Scene() {
-  const pointsArray = new Float32Array(1000 * 3)
-  for (let i = 0; i < 1000; i++) {
-    pointsArray[i * 3] = (Math.random() - 0.5) * 5
-    pointsArray[i * 3 + 1] = (Math.random() - 0.5) * 5
-    pointsArray[i * 3 + 2] = (Math.random() - 0.5) * 5
-  }
+  // Created once: a new array on every render would rebuild the buffers and reshuffle the points.
+  const [pointsArray] = useState(() => {
+    const array = new Float32Array(1000 * 3)
+    for (let i = 0; i < array.length; i++) array[i] = (Math.random() - 0.5) * 5
+    return array
+  })
 
   return (
     <>

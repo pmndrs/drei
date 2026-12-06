@@ -66,7 +66,12 @@ export default defineConfig({
         resolve: {
           alias: {
             '#three': 'three',
+            '#three-addons': path.resolve(__dirname, './src/utils/three-addons.ts'),
+            '#drei-platform': path.resolve(__dirname, './src/utils/drei-platform.ts'),
+            '@core': path.resolve(__dirname, './src/core'),
             '@legacy': path.resolve(__dirname, './src/legacy'),
+            '@external': path.resolve(__dirname, './src/external'),
+            '@experimental': path.resolve(__dirname, './src/experimental'),
             '@utils': path.resolve(__dirname, './src/utils'),
           },
         },

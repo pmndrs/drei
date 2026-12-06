@@ -273,6 +273,17 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 
 ### Bug Fixes
 
+#### `GizmoHelper` orbits the controls target, not the world origin (#2374)
+
+Clicking a gizmo axis measured the camera's distance to a module-level `Vector3` that was never
+assigned, so with the target (controls target or `onTarget`) off the origin the camera landed at
+its distance from `(0, 0, 0)` and drifted further with every click. The tween now keeps the
+camera's distance to the focus point. `GizmoHelper` without default controls also no longer throws
+every frame of a tween (`state.controls` is `null` then).
+
+**Files changed:** `src/core/Gizmos/gizmo/GizmoHelper.tsx`, `test/browser/GizmoHelper.test.tsx` (new),
+`vite.config.mts`
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

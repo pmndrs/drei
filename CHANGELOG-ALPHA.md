@@ -191,6 +191,16 @@ WebGPU `ContactShadows` with `PlatformSwitch`.
 
 **Files changed:** `src/core/Staging/Environment/Environment.stories.tsx`
 
+#### The migration guide lists what is WebGL-only (#2803)
+
+`devDocs/MIGRATION_V10_TO_V11.md` names the components with no WebGPU implementation (`Stars`,
+`Effects`, `AsciiRenderer`, `shaderMaterial`, `useBoxProjectedEnv`, `ShadowAlpha`, `Text`, `Splat`),
+where each is imported from, and the WebGPU alternative where there is one. They get no stubs on
+the root entry: an import of them there fails to resolve rather than rendering wrongly. The guide no
+longer lists `Text` and `Splat` among the renderer-agnostic components.
+
+**Files changed:** `devDocs/MIGRATION_V10_TO_V11.md`
+
 #### Chromatic captures stories instead of timing out
 
 On Chromatic, 24 stories failed with "Component error" because capture timed out: load > 15 s or

@@ -64,6 +64,9 @@ export type MeshTransmissionMaterialProps = Omit<MeshTransmissionMaterialType, '
   samples?: number
   /** Buffer scene background (can be a texture, a cubetexture or a color), default: null */
   background?: THREE.Texture | THREE.Color
+  /** Give the buffers a stencil attachment, so stencil masks (useMask) apply to what is refracted.
+   *  Read on mount. Default: false */
+  stencilBuffer?: boolean
 }
 
 interface Uniform<T> {
@@ -425,6 +428,7 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
       background,
       anisotropy,
       anisotropicBlur,
+      stencilBuffer = false,
       ...props
     }: MeshTransmissionMaterialProps,
     fref
@@ -433,8 +437,10 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
 
     const ref = React.useRef<ThreeElements['meshTransmissionMaterial']>(null!)
     const [discardMaterial] = React.useState(() => new DiscardMaterial())
-    const fboBack = useFBO(backsideResolution || resolution)
-    const fboMain = useFBO(resolution)
+    // Settings go first when there is no resolution, and third when there is
+    const fboSettings = { stencilBuffer }
+    const fboBack = useFBO(backsideResolution || resolution || fboSettings, undefined, fboSettings)
+    const fboMain = useFBO(resolution || fboSettings, undefined, fboSettings)
 
     useFrame((state) => {
       ref.current.time = state.elapsed

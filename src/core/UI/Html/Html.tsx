@@ -195,7 +195,7 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
     }: HtmlProps,
     ref: React.Ref<HTMLDivElement>
   ) => {
-    const { renderer, camera, scene, size, raycaster, events, viewport } = useThree()
+    const { renderer, camera, scene, size, raycaster, events, viewport, invalidate } = useThree()
     const forceEven = useThree((state) => (state.internal as any).forceEven) as boolean | undefined
 
     // v10 r3f frustum is available
@@ -335,6 +335,24 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
     }, [transform, styles, transformInnerStyles, ref, className, style, children])
 
     const visible = React.useRef(true)
+
+    const prevOcclude = React.useRef(occlude)
+    React.useEffect(() => {
+      // The frame loop below only recomputes occlusion when the camera or the
+      // object moves. When the occlude prop itself changes (toggled on/off or
+      // new targets) nothing moves, so force one recompute on the next frame.
+      // Shallow-compare so an inline array doesn't retrigger on every render.
+      const prev = prevOcclude.current
+      const changed =
+        Array.isArray(occlude) && Array.isArray(prev)
+          ? occlude.length !== prev.length || occlude.some((item, index) => item !== prev[index])
+          : occlude !== prev
+      prevOcclude.current = occlude
+      if (changed) {
+        oldZoom.current = Infinity
+        invalidate()
+      }
+    })
 
     useFrame(() => {
       if (group.current) {

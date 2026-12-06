@@ -2,7 +2,7 @@ import * as React from 'react'
 import { Texture as _Texture, TextureLoader } from '#three'
 import { useLoader } from '@react-three/fiber'
 import { useThree } from '@react-three/fiber/extension'
-import { useLayoutEffect, useEffect, useMemo } from 'react'
+import { useLayoutEffect, useEffect, useRef } from 'react'
 
 //* Types ==============================
 
@@ -35,8 +35,27 @@ export function useTexture<Url extends string[] | string | Record<string, string
   const renderer = useThree((state) => state.renderer)
   const textures = useLoader(TextureLoader, IsObject(input) ? Object.values(input) : input) as MappedTextureType<Url>
 
+  // The record keeps its identity while its entries are unchanged. `input` is usually an inline
+  // literal, new on every render, so it cannot key a memo; compare the mapped entries instead. The
+  // ref is a cache keyed on content, so a render React discards cannot leave a wrong result in it.
+  const keyedRef = useRef<Record<string, _Texture> | null>(null)
+  let mappedTextures = textures
+  if (IsObject(input)) {
+    const keyed: Record<string, _Texture> = {}
+    let i = 0
+    for (const key in input) keyed[key] = (textures as unknown as _Texture[])[i++]
+    const previous = keyedRef.current
+    const keys = Object.keys(keyed)
+    const unchanged =
+      previous !== null &&
+      Object.keys(previous).length === keys.length &&
+      keys.every((key) => previous[key] === keyed[key])
+    keyedRef.current = unchanged ? previous : keyed
+    mappedTextures = keyedRef.current as MappedTextureType<Url>
+  }
+
   useLayoutEffect(() => {
-    onLoad?.(textures)
+    onLoad?.(mappedTextures)
   }, [onLoad])
 
   // https://github.com/mrdoob/three.js/issues/22696
@@ -60,17 +79,6 @@ export function useTexture<Url extends string[] | string | Record<string, string
       })
     }
   }, [renderer, textures])
-
-  const mappedTextures = useMemo(() => {
-    if (IsObject(input)) {
-      const keyed = {} as MappedTextureType<Url>
-      let i = 0
-      for (const key in input) keyed[key] = textures[i++]
-      return keyed
-    } else {
-      return textures
-    }
-  }, [input, textures])
 
   return mappedTextures
 }

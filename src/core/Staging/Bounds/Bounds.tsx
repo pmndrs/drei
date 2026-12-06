@@ -132,7 +132,7 @@ export function Bounds({
       const perspCam = camera as THREE.PerspectiveCamera
       const fitHeightDistance = isOrthographic(camera)
         ? maxSize * 4
-        : maxSize / (2 * Math.atan((Math.PI * perspCam.fov) / 360))
+        : maxSize / (2 * Math.tan((Math.PI * perspCam.fov) / 360))
       const fitWidthDistance = isOrthographic(camera) ? maxSize * 4 : fitHeightDistance / perspCam.aspect
       const distance = margin * Math.max(fitHeightDistance, fitWidthDistance)
 

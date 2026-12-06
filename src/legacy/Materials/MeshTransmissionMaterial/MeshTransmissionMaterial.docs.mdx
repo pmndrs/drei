@@ -69,3 +69,16 @@ Or a PerspectiveCamera.
 
 This would mimic the default MeshPhysicalMaterial behaviour, these materials won't "see" one another, but at least they would pick up on everything else, including transmissive or transparent objects.
 
+
+#### Stencil masks
+
+The buffers the material renders the scene into have no stencil attachment, so stencil masks
+([`useMask`](https://drei.docs.pmnd.rs/portals/mask)) do not apply to what it refracts. Pass
+`stencilBuffer` to give them one; it is read on mount. The canvas needs a stencil buffer too.
+
+```jsx
+<Canvas gl={{ stencil: true }}>
+  ...
+  <MeshTransmissionMaterial stencilBuffer />
+</Canvas>
+```

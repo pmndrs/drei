@@ -303,6 +303,19 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 **Files changed:** `src/webgpu/Performance/Inspector`, `src/webgpu/index.ts`,
 `scripts/generate-native-exports.ts`, `examples/src/demos/componentRegistry.tsx`
 
+#### `MeshTransmissionMaterial` takes a `stencilBuffer` prop (#2748)
+
+The buffers `MeshTransmissionMaterial` renders the scene into had no stencil attachment, so stencil
+masks (`useMask`) hid geometry in the main render but not in what the material refracts. The new
+`stencilBuffer` prop, on both implementations (legacy and WebGPU), gives both buffers one. It is
+read on mount, defaults to `false`, and changes nothing else: buffer sizes are as before. The canvas
+needs a stencil buffer as well (`gl={{ stencil: true }}`).
+
+**Files changed:** `src/legacy/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`,
+`src/legacy/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.docs.mdx`,
+`src/webgpu/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`,
+`test/browser/MeshTransmissionMaterial.test.tsx` (new), `vite.config.mts`
+
 ### Bug Fixes
 
 #### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)

@@ -160,6 +160,47 @@ for a click selection now gets the same array from each.
 
 ### Internal
 
+#### The `CurveModifier` story draws its curve with a `Line` (#2803)
+
+The story drew the closed curve with a `LineLoop`, which `WebGPURenderer` does not support: every
+frame logged "Objects of type THREE.LineLoop are not supported". A closed `CatmullRomCurve3`'s points
+end where they start, so a plain `Line` draws the same loop on both renderers. The component itself
+still uses three's GLSL `Flow` on both builds, so on WebGPU the mesh is not bent. three's
+`CurveModifierGPU` `Flow` is not a drop-in: its `uniforms` are plain numbers rather than
+`{ value }` objects, so the documented `ref.current.uniforms.pathOffset.value = ...` would throw.
+
+**Files changed:** `src/core/Geometry/CurveModifier/CurveModifier.stories.tsx`
+
+#### `Instances` and `ScreenQuad` stories render on both renderers (#2803)
+
+Both components are renderer-agnostic, but their stories drew with a GLSL `ShaderMaterial`, which
+`WebGPURenderer` cannot compile ("NodeBuilder: Material "ShaderMaterial" is not compatible"), so on
+the default build the story showed nothing. Each story now picks its material with `PlatformSwitch`:
+the GLSL one on `WebGLRenderer`, the same shader in TSL on `WebGPURenderer`. `ScreenQuad`'s JSDoc
+shows both, with the clip-space pass-through vertex stage the triangle needs.
+
+**Files changed:** `src/core/Helpers/Instances/Instances.stories.tsx`,
+`src/core/Geometry/ScreenQuad/ScreenQuad.stories.tsx`, `src/core/Geometry/ScreenQuad/ScreenQuad.tsx`
+
+#### The `Environment` "Ground" story uses each renderer's `ContactShadows` (#2803)
+
+The story imported the WebGL `ContactShadows` directly, so on the WebGPU build it logged
+`NodeBuilder: Material "MeshDepthMaterial" is not compatible` and `... "ShaderMaterial" is not
+compatible` and drew no shadow. `Environment` itself was fine. The story now picks the legacy or the
+WebGPU `ContactShadows` with `PlatformSwitch`.
+
+**Files changed:** `src/core/Staging/Environment/Environment.stories.tsx`
+
+#### The migration guide lists what is WebGL-only (#2803)
+
+`devDocs/MIGRATION_V10_TO_V11.md` names the components with no WebGPU implementation (`Stars`,
+`Effects`, `AsciiRenderer`, `shaderMaterial`, `useBoxProjectedEnv`, `ShadowAlpha`, `Text`, `Splat`),
+where each is imported from, and the WebGPU alternative where there is one. They get no stubs on
+the root entry: an import of them there fails to resolve rather than rendering wrongly. The guide no
+longer lists `Text` and `Splat` among the renderer-agnostic components.
+
+**Files changed:** `devDocs/MIGRATION_V10_TO_V11.md`
+
 #### Chromatic captures stories instead of timing out
 
 On Chromatic, 24 stories failed with "Component error" because capture timed out: load > 15 s or
@@ -347,6 +388,66 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 `test/browser/MeshTransmissionMaterial.test.tsx` (new), `vite.config.mts`
 
 ### Bug Fixes
+
+#### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
+
+The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the
+default (WebGPU) `Canvas` cannot compile, while the TSL version shipped only from `/webgpu`.
+`Outlines` now resolves through `#drei-platform` like `Trail`: the WebGPU build gets the TSL
+implementation and `/legacy` keeps the GLSL one, which moved to `src/legacy/Effects/Outlines`. The
+TSL version also ignored `screenspace`: both branches pushed vertices out in local units, so
+`screenspace thickness={4}` drew a hull four units thick. It now offsets in clip space as the GLSL
+version does, so the thickness is in drawing-buffer pixels at any distance. The props are the same
+on both renderers.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`,
+`src/legacy/Effects/Outlines/` (moved from `src/experimental/Effects/Outlines/Outlines.tsx`),
+`src/legacy/Effects/index.ts`, `src/legacy/Materials/index.ts`, `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `src/webgpu/Effects/Outlines/Outlines.tsx`,
+`test/browser/Outlines.test.tsx`, `component-overrides.json`
+
+#### `useDepthBuffer` from the root entry is the WebGPU implementation; `frames` holds (#2803, #2825)
+
+The root and `/webgpu` entries exported the single-target `useDepthBuffer` from `core/`, which
+renders the scene into a target and returns that target's `DepthTexture`. A mesh in the scene that
+samples it is then drawn into the very target it samples: WebGPU rejects that usage, and the WebGL
+backend reports a feedback loop (`INVALID_OPERATION`). The ping-pong version in
+`src/webgpu/Helpers/useDepthBuffer`, which copies the depth into a second target, was not exported
+from any entry. `useDepthBuffer` now resolves through `#drei-platform`: the WebGPU build gets the
+ping-pong version, `/legacy` keeps the single-target one. This also gives `/webgpu`'s `SpotLight` the
+`depthCapture` phase it orders itself around. On WebGPU the hook returns a colour texture with the
+depth in its red channel instead of a `DepthTexture`; sample `.r` / `.x` as before. Its copy target
+was 8 bits per channel, which quantised the depth too coarsely for soft edges; it is half float now.
+
+The single-target version kept its capture count in a `let` in the hook body, so every re-render
+started the count again and `frames` only held while the component never re-rendered. It is a ref
+now, as in the WebGPU version.
+
+**Files changed:** `src/core/Helpers/useDepthBuffer/useDepthBuffer.ts`,
+`src/legacy/Helpers/useDepthBuffer/` (moved from `src/core/Helpers/useDepthBuffer/useDepthBuffer.ts`),
+`src/webgpu/Helpers/useDepthBuffer/useDepthBuffer.ts`, `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `test/browser/useDepthBuffer.test.tsx` (new)
+
+#### `Splat` says plainly that it is WebGL-only (#2803, #2818)
+
+`Splat` draws with a GLSL `ShaderMaterial` and reads the WebGL context and `WebGLRenderer`
+internals, so it cannot run on `WebGPURenderer`, and it will not be ported: it is now `wont-port`.
+It already refused a non-WebGL renderer before loading, but the message ("Splat requires
+WebGLRenderer. Import Canvas from @react-three/fiber/legacy.") did not say why or where `Splat` comes
+from. It now names `<Splat>`, the cause, and the fix: render it in a `Canvas` from
+`@react-three/fiber/legacy`, importing `Splat` from `@react-three/drei` or `/external` (it is not in
+`/legacy`, which does not re-export `external/`).
+
+**Files changed:** `src/external/Geometry/Splat/Splat.tsx`, `test/browser/Splat.test.tsx` (new),
+`component-overrides.json`
+
+#### `ShadowAlpha` is exported from `/legacy` again
+
+`src/legacy/Staging/index.ts` did not list `ShadowAlpha`, so no entry exported it: the component was
+in the tree, with a story and docs, but `import { ShadowAlpha } from '@react-three/drei/legacy'`
+failed. It is exported from `/legacy` now. It stays WebGL-only (it patches the depth material's GLSL).
+
+**Files changed:** `src/legacy/Staging/index.ts`
 
 #### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)
 

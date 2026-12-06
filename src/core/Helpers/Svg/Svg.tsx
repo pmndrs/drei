@@ -32,6 +32,10 @@ export interface SvgProps extends Omit<ThreeElements['object3D'], 'ref'> {
  * Wrapper around the `three` [svg loader](https://threejs.org/examples/?q=sv#webgl_loader_svg) demo.
  * Accepts an SVG url or svg raw data.
  *
+ * Every fill and stroke is its own mesh, and their `renderOrder` counts up in document order so
+ * overlapping paths draw as in the SVG. It counts from `renderOrder` (or from `fillMeshProps` /
+ * `strokeMeshProps`' `renderOrder`), 0 by default.
+ *
  * @example Basic usage
  * ```jsx
  * <Svg src={urlOrRawSvgString} />
@@ -61,7 +65,11 @@ export const Svg: ForwardRefComponent<SvgProps, Object3D> = /* @__PURE__ */ forw
       return () => strokeGeometries.forEach((group) => group && group.map((g) => g.dispose()))
     }, [strokeGeometries])
 
-    let renderOrder = 0
+    // Each mesh draws after the previous one so overlapping paths keep the SVG's painter order.
+    // A renderOrder given on Svg or on the mesh props is the base they count up from (#2137).
+    const fillRenderOrder = fillMeshProps?.renderOrder ?? props.renderOrder ?? 0
+    const strokeRenderOrder = strokeMeshProps?.renderOrder ?? props.renderOrder ?? 0
+    let index = 0
 
     return (
       <object3D ref={ref} {...props}>
@@ -72,7 +80,7 @@ export const Svg: ForwardRefComponent<SvgProps, Object3D> = /* @__PURE__ */ forw
                 pathStyle(path)?.fill !== undefined &&
                 pathStyle(path)!.fill !== 'none' &&
                 SVGLoader.createShapes(path).map((shape, s) => (
-                  <mesh key={s} {...fillMeshProps} renderOrder={renderOrder++}>
+                  <mesh key={s} {...fillMeshProps} renderOrder={fillRenderOrder + index++}>
                     <shapeGeometry args={[shape]} />
                     <meshBasicMaterial
                       color={pathStyle(path)!.fill}
@@ -88,7 +96,12 @@ export const Svg: ForwardRefComponent<SvgProps, Object3D> = /* @__PURE__ */ forw
                 pathStyle(path)?.stroke !== undefined &&
                 pathStyle(path)!.stroke !== 'none' &&
                 path.subPaths.map((_subPath, s) => (
-                  <mesh key={s} geometry={strokeGeometries[p]![s]} {...strokeMeshProps} renderOrder={renderOrder++}>
+                  <mesh
+                    key={s}
+                    geometry={strokeGeometries[p]![s]}
+                    {...strokeMeshProps}
+                    renderOrder={strokeRenderOrder + index++}
+                  >
                     <meshBasicMaterial
                       color={pathStyle(path)!.stroke}
                       opacity={pathStyle(path)!.strokeOpacity}

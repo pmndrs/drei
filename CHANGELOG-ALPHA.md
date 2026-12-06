@@ -273,6 +273,16 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 
 ### Bug Fixes
 
+#### `Svg` keeps a user's `renderOrder` (#2137)
+
+`Svg` numbers its fill and stroke meshes `0, 1, 2, ...` so overlapping paths draw in document order,
+and that numbering overwrote any `renderOrder` the user gave, on `Svg` or in `fillMeshProps` /
+`strokeMeshProps`. The numbering now starts from that value: `<Svg renderOrder={10}>` gives
+`10, 11, 12, ...`, and `strokeMeshProps={{ renderOrder: 100 }}` lifts every stroke above the fills.
+Without a `renderOrder` the output is unchanged.
+
+**Files changed:** `src/core/Helpers/Svg/Svg.tsx`, `test/browser/Svg.test.tsx` (new)
+
 #### `TransformControls` passes `minX`/`maxX`/... and the plane toggles to the controls (#2337)
 
 three's `TransformControls` clamps a translated object to `minX`/`maxX`/`minY`/`maxY`/`minZ`/`maxZ`

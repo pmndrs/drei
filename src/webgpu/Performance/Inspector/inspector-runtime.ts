@@ -6,6 +6,8 @@ import type { Renderer, WebGPURenderer } from 'three/webgpu'
 // Timestamp readbacks are not exposed in Three's public types.
 type InspectorInternals = {
   _resolveTimestampPromise: Promise<void> | null
+  // three 0.185 only: 0.186 removed init() and initializes in setRenderer
+  init?: () => void
 }
 
 class FiberInspector extends Inspector {
@@ -97,7 +99,7 @@ export async function attachInspector(
     // Mount before initialization to prevent automatic placement inside the canvas wrapper.
     eventSource.after(current.domElement)
     // r185 initializes here; r186 dropped init() and initializes in setRenderer instead.
-    current.init?.()
+    internals.init?.()
   } catch (error) {
     consoleEntry.active = false
     current.domElement.remove()

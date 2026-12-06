@@ -4,7 +4,7 @@ import * as ReactDOM from 'react-dom/client'
 import { context as fiberContext, RootState } from '@react-three/fiber'
 import { useFrame, useThree } from '@react-three/fiber/extension'
 import { DomEvent } from '@react-three/fiber'
-import { easing } from 'maath'
+import { damp } from '@utils/damp'
 import { ForwardRefComponent } from '../../../utils/ts-utils'
 import { roundToPixelRatio } from '../../../utils/generic'
 
@@ -196,10 +196,6 @@ export function ScrollControls({
 
   React.useEffect(() => {
     if (events.connected === el) {
-      const containerLength = size[horizontal ? 'width' : 'height']
-      const scrollLength = el[horizontal ? 'scrollWidth' : 'scrollHeight']
-      const scrollThreshold = scrollLength - containerLength
-
       let current = 0
       let disableScroll = false
       let firstRun = true
@@ -212,6 +208,11 @@ export function ScrollControls({
           return
         }
         invalidate()
+        // Measured on every scroll: this effect can run while a Suspense boundary has the canvas
+        // hidden (display: none), when the scroll length reads 0 and nothing re-runs it once shown
+        const containerLength = size[horizontal ? 'width' : 'height']
+        const scrollLength = el[horizontal ? 'scrollWidth' : 'scrollHeight']
+        const scrollThreshold = scrollLength - containerLength
         current = el[horizontal ? 'scrollLeft' : 'scrollTop']
         scroll.current = current / scrollThreshold
 
@@ -275,8 +276,8 @@ export function ScrollControls({
   let last = 0
   useFrame((_, delta) => {
     last = state.offset
-    easing.damp(state, 'offset', scroll.current, damping, delta, maxSpeed, undefined, eps)
-    easing.damp(state, 'delta', Math.abs(last - state.offset), damping, delta, maxSpeed, undefined, eps)
+    damp(state, 'offset', scroll.current, damping, delta, maxSpeed, eps)
+    damp(state, 'delta', Math.abs(last - state.offset), damping, delta, maxSpeed, eps)
     if (state.delta > eps) invalidate()
   })
   return <context.Provider value={state}>{children}</context.Provider>

@@ -7,6 +7,7 @@ import { ThreeElements, useFrame, useThree } from '@react-three/fiber/legacy'
 import { HorizontalBlurShader } from 'three/examples/jsm/shaders/HorizontalBlurShader.js'
 import { VerticalBlurShader } from 'three/examples/jsm/shaders/VerticalBlurShader.js'
 import { ForwardRefComponent } from '@utils/ts-utils'
+import { withRenderTarget } from '@utils/renderState'
 
 export type ContactShadowsProps = Omit<ThreeElements['group'], 'ref' | 'scale'> & {
   opacity?: number
@@ -77,6 +78,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
       planeGeometry,
       depthMaterial,
       blurPlane,
+      blurCamera,
       horizontalBlurMaterial,
       verticalBlurMaterial,
       renderTargetBlur,
@@ -84,8 +86,11 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
       const renderTarget = new THREE.WebGLRenderTarget(resolution, resolution)
       const renderTargetBlur = new THREE.WebGLRenderTarget(resolution, resolution)
       renderTargetBlur.texture.generateMipmaps = renderTarget.texture.generateMipmaps = false
-      const planeGeometry = new THREE.PlaneGeometry(width, height).rotateX(Math.PI / 2)
+      const planeGeometry = new THREE.PlaneGeometry(width, height)
       const blurPlane = new THREE.Mesh(planeGeometry)
+      // The blur passes get a camera of their own that stays framed on the blur plane. The shadow
+      // camera moves with the component and would see the plane off-centre, or not at all.
+      const blurCamera = new THREE.OrthographicCamera(-width / 2, width / 2, height / 2, -height / 2, -1, 1)
       const depthMaterial = new THREE.MeshDepthMaterial()
       depthMaterial.depthTest = depthMaterial.depthWrite = false
       depthMaterial.onBeforeCompile = (shader) => {
@@ -114,6 +119,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
         planeGeometry,
         depthMaterial,
         blurPlane,
+        blurCamera,
         horizontalBlurMaterial,
         verticalBlurMaterial,
         renderTargetBlur,
@@ -128,42 +134,44 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
       horizontalBlurMaterial.uniforms.h.value = (blur * 1) / 256
 
       renderer.setRenderTarget(renderTargetBlur)
-      renderer.render(blurPlane, shadowCamera.current)
+      renderer.render(blurPlane, blurCamera)
 
       blurPlane.material = verticalBlurMaterial
       verticalBlurMaterial.uniforms.tDiffuse.value = renderTargetBlur.texture
       verticalBlurMaterial.uniforms.v.value = (blur * 1) / 256
 
       renderer.setRenderTarget(renderTarget)
-      renderer.render(blurPlane, shadowCamera.current)
+      renderer.render(blurPlane, blurCamera)
 
       blurPlane.visible = false
     }
 
     let count = 0
-    let initialBackground: THREE.Color | THREE.Texture | null
-    let initialOverrideMaterial: THREE.Material | null
     useFrame(() => {
       if (shadowCamera.current && (frames === Infinity || count < frames)) {
         count++
 
-        initialBackground = scene.background
-        initialOverrideMaterial = scene.overrideMaterial
+        const initialBackground = scene.background
+        const initialOverrideMaterial = scene.overrideMaterial
+        const initialVisible = ref.current.visible
+        try {
+          ref.current.visible = false
+          scene.background = null
+          scene.overrideMaterial = depthMaterial
 
-        ref.current.visible = false
-        scene.background = null
-        scene.overrideMaterial = depthMaterial
+          withRenderTarget(renderer, () => {
+            renderer.setRenderTarget(renderTarget)
+            renderer.render(scene, shadowCamera.current!)
 
-        renderer.setRenderTarget(renderTarget)
-        renderer.render(scene, shadowCamera.current)
-
-        blurShadows(blur)
-        if (smooth) blurShadows(blur * 0.4)
-        renderer.setRenderTarget(null)
-
-        ref.current.visible = true
-        scene.overrideMaterial = initialOverrideMaterial
-        scene.background = initialBackground
+            blurShadows(blur)
+            if (smooth) blurShadows(blur * 0.4)
+          })
+        } finally {
+          // The previous visibility, not `true`: a hidden <ContactShadows visible={false}> stays hidden.
+          ref.current.visible = initialVisible
+          scene.overrideMaterial = initialOverrideMaterial
+          scene.background = initialBackground
+        }
       }
     })
 
@@ -171,7 +179,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
 
     return (
       <group rotation-x={Math.PI / 2} {...props} ref={ref}>
-        <mesh renderOrder={renderOrder} geometry={planeGeometry} scale={[1, -1, 1]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh renderOrder={renderOrder} geometry={planeGeometry} scale={[1, -1, 1]} rotation={[Math.PI, 0, 0]}>
           <meshBasicMaterial transparent map={renderTarget.texture} opacity={opacity} depthWrite={depthWrite} />
         </mesh>
         <orthographicCamera ref={shadowCamera} args={[-width / 2, width / 2, height / 2, -height / 2, near, far]} />

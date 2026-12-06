@@ -108,8 +108,11 @@ export const Line: ForwardRefComponent<LineProps, Line2 | LineSegments2> = /* @_
     lineMaterial.needsUpdate = true
   }, [dashed, lineMaterial])
 
-  // WebGPU: Skip explicit disposal - let browser GC handle it
-  // WebGPU's command buffer model can cause errors if buffers are disposed while commands still reference them
+  // Dispose what is replaced and what is left on unmount: the renderer holds rendered geometries and
+  // their attributes until dispose, so leaving them to GC leaks (#2897). Separate effects, so a
+  // points change disposes only the replaced geometry (#2771).
+  React.useEffect(() => () => lineGeom.dispose(), [lineGeom])
+  React.useEffect(() => () => lineMaterial.dispose(), [lineMaterial])
 
   return (
     <primitive object={line2} ref={ref} {...rest}>

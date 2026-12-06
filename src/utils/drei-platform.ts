@@ -23,13 +23,21 @@ export { CloudMaterial } from '../legacy/Materials/CloudMaterial'
 // Note: SparklesMaterial not exported here - Sparkles component is platform-specific (not aliased)
 
 //* Effects & Helpers --------------------------------
-export { Outlines } from '../experimental/Effects/Outlines'
+export { Outlines } from '../legacy/Effects/Outlines'
+export type { OutlinesProps } from '../legacy/Effects/Outlines'
 export { Effects } from '../legacy/Abstractions/Effects'
 
 //* Platform-specific Three.js classes --------------------------------
 export { WebGLRenderTarget as RenderTarget } from 'three'
 // WebGL uses WebGLCubeRenderTarget directly
 export { WebGLCubeRenderTarget as CubeRenderTarget } from 'three'
+
+//* Loaders --------------------------------
+// Gainmap decoding renders on the GPU and reads the result back, so each renderer needs its own loader
+export { GainMapLoader, HDRJPGLoader } from '@monogrid/gainmap-js'
+
+//* Helpers --------------------------------
+export { useDepthBuffer } from '../legacy/Helpers/useDepthBuffer'
 
 //* Portal --------------------------------
 export { RenderTexture } from '../legacy/Portal/RenderTexture'

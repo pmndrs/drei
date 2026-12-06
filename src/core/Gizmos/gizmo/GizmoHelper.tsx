@@ -31,7 +31,6 @@ const turnRate = 2 * Math.PI // turn rate in angles per second
 const dummy = /* @__PURE__ */ new Object3D()
 const matrix = /* @__PURE__ */ new Matrix4()
 const [q1, q2] = [/* @__PURE__ */ new Quaternion(), /* @__PURE__ */ new Quaternion()]
-const target = /* @__PURE__ */ new Vector3()
 const targetPosition = /* @__PURE__ */ new Vector3()
 
 type ControlsProto = { update(delta?: number): void; target: Vector3 }
@@ -56,12 +55,13 @@ export type GizmoHelperProps = ThreeElements['group'] & {
   onTarget?: () => Vector3 // return the target to rotate around
 }
 
-const isOrbitControls = (controls: ControlsProto): controls is OrbitControlsType => {
-  return 'minPolarAngle' in (controls as OrbitControlsType)
+// state.controls is null until a controls component sets makeDefault
+const isOrbitControls = (controls: ControlsProto | null): controls is OrbitControlsType => {
+  return !!controls && 'minPolarAngle' in (controls as OrbitControlsType)
 }
 
-const isCameraControls = (controls: CameraControlsType | ControlsProto): controls is CameraControlsType => {
-  return 'getTarget' in (controls as CameraControlsType)
+const isCameraControls = (controls: CameraControlsType | ControlsProto | null): controls is CameraControlsType => {
+  return !!controls && 'getTarget' in (controls as CameraControlsType)
 }
 
 /**
@@ -110,13 +110,15 @@ export const GizmoHelper = ({
           onTarget?.() ||
           (isCameraControls(defaultControls) ? defaultControls.getTarget(focusPoint.current) : defaultControls?.target)
       }
-      radius.current = mainCamera.position.distanceTo(target)
+      // Orbit the focus point (controls target or onTarget), not the world origin (#2374)
+      radius.current = mainCamera.position.distanceTo(focusPoint.current)
 
       // Rotate from current camera orientation
       q1.copy(mainCamera.quaternion)
 
-      // To new current camera orientation
-      targetPosition.copy(direction).multiplyScalar(radius.current).add(target)
+      // To new current camera orientation. dummy sits at the origin, so it looks along the
+      // direction itself; applyTweenRotation adds the focus point back when placing the camera.
+      targetPosition.copy(direction).multiplyScalar(radius.current)
 
       dummy.lookAt(targetPosition)
 
@@ -127,12 +129,35 @@ export const GizmoHelper = ({
     [defaultControls, mainCamera, onTarget, invalidate]
   )
 
+  // Push the current tween rotation (q1) onto the main camera and the controls
+  const applyTweenRotation = React.useCallback(
+    (delta: number) => {
+      mainCamera.position.set(0, 0, 1).applyQuaternion(q1).multiplyScalar(radius.current).add(focusPoint.current)
+      mainCamera.up.set(0, 1, 0).applyQuaternion(q1).normalize()
+      mainCamera.quaternion.copy(q1)
+
+      if (isCameraControls(defaultControls))
+        defaultControls.setPosition(mainCamera.position.x, mainCamera.position.y, mainCamera.position.z)
+
+      if (onUpdate) onUpdate()
+      else if (defaultControls) defaultControls.update(delta)
+      invalidate()
+    },
+    [defaultControls, mainCamera, onUpdate, invalidate]
+  )
+
   useFrame((_, delta) => {
     if (virtualCam.current && gizmoRef.current) {
       // Animate step
       if (animating.current) {
         if (q1.angleTo(q2) < 0.01) {
           animating.current = false
+          // The final rotation needs to land on q2 exactly, otherwise the camera keeps a small
+          // residual offset off the requested axis. When that offset sits right on the orbit pole
+          // for the top/bottom views it snaps the view to a seemingly random angle, because the
+          // controls re-derive the azimuth from it (theta = atan2(offset.x, offset.z)).
+          q1.copy(q2)
+          applyTweenRotation(delta)
           // Orbit controls uses UP vector as the orbit axes,
           // so we need to reset it after the animation is done
           // moving it around for the controls to work correctly
@@ -144,16 +169,7 @@ export const GizmoHelper = ({
           // animate position by doing a slerp and then scaling the position on the unit sphere
           q1.rotateTowards(q2, step)
           // animate orientation
-          mainCamera.position.set(0, 0, 1).applyQuaternion(q1).multiplyScalar(radius.current).add(focusPoint.current)
-          mainCamera.up.set(0, 1, 0).applyQuaternion(q1).normalize()
-          mainCamera.quaternion.copy(q1)
-
-          if (isCameraControls(defaultControls))
-            defaultControls.setPosition(mainCamera.position.x, mainCamera.position.y, mainCamera.position.z)
-
-          if (onUpdate) onUpdate()
-          else if (defaultControls) defaultControls.update(delta)
-          invalidate()
+          applyTweenRotation(delta)
         }
       }
 

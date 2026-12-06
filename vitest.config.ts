@@ -18,7 +18,13 @@ const __dirname = path.dirname(__filename)
  */
 export default defineConfig({
   test: {
-    include: ['test/canary/**/*.test.{ts,mjs}'],
+    // Plus unit tests for helpers that run in node without a build.
+    include: [
+      'test/canary/**/*.test.{ts,mjs}',
+      'src/utils/renderState.test.ts',
+      'src/utils/damp.test.ts',
+      'src/utils/damp.maath.test.ts',
+    ],
     environment: 'node',
     globals: true,
 
@@ -30,6 +36,8 @@ export default defineConfig({
     alias: {
       // Point to dist for testing built output
       '@drei/dist': path.resolve(__dirname, 'dist'),
+      // src/utils/damp.ts imports three through the build alias; plain three is enough in node
+      '#three': 'three',
     },
   },
 })

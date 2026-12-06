@@ -48,6 +48,54 @@ export default defineConfig({
           setupFiles: ['.storybook/vitest.setup.ts'],
         },
       },
+      {
+        // Plain browser tests that need a real DOM and real renderers but no story,
+        // e.g. Html's root lifecycle (#2867). They run with the stories.
+        extends: true,
+        optimizeDeps: {
+          include: [
+            'three',
+            'three/webgpu',
+            '@react-three/fiber',
+            '@react-three/fiber/legacy',
+            '@react-three/fiber/extension',
+            'react',
+            'react-dom/client',
+          ],
+        },
+        resolve: {
+          alias: {
+            // The WebGL alias set: core here is core as /legacy ships it
+            '#three': 'three',
+            '#three-addons': path.resolve(__dirname, './src/utils/three-addons.ts'),
+            '#drei-platform': path.resolve(__dirname, './src/utils/drei-platform.ts'),
+            '@core': path.resolve(__dirname, './src/core'),
+            '@legacy': path.resolve(__dirname, './src/legacy'),
+            '@external': path.resolve(__dirname, './src/external'),
+            '@experimental': path.resolve(__dirname, './src/experimental'),
+            '@webgpu': path.resolve(__dirname, './src/webgpu'),
+            '@utils': path.resolve(__dirname, './src/utils'),
+          },
+        },
+        test: {
+          name: 'browser',
+          include: ['test/browser/**/*.test.{ts,tsx}'],
+          browser: {
+            enabled: true,
+            headless: true,
+            screenshotFailures: false,
+            provider: playwright({
+              // Software WebGL so the tests run without a GPU.
+              launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+            }),
+            instances: [
+              {
+                browser: 'chromium',
+              },
+            ],
+          },
+        },
+      },
     ],
   },
 })

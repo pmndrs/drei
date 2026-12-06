@@ -3,9 +3,11 @@ import { Vector3 } from 'three'
 import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup, shouldFreezeAnimations } from '@sb/Setup'
+import { PlatformSwitch } from '@sb/components/PlatformSwitch'
 
 import { Environment, PerspectiveCamera, OrbitControls } from 'drei'
-import { ContactShadows } from '../../../legacy/Materials/ContactShadows/ContactShadows'
+import { ContactShadows as LegacyContactShadows } from '../../../legacy/Materials/ContactShadows/ContactShadows'
+import { ContactShadows as WebGPUContactShadows } from '../../../webgpu/Staging/ContactShadows/ContactShadows'
 
 import { presetsObj } from '../environment-assets'
 import { ComponentProps } from 'react'
@@ -86,6 +88,8 @@ export const EnvironmentSt2 = {
   name: 'Files',
 } satisfies Story
 
+const contactShadows = { resolution: 1024, position: [0, 0, 0], scale: 100, blur: 2, opacity: 1, far: 10 } as const
+
 function EnvironmentScene3(props: ComponentProps<typeof Environment>) {
   return (
     <>
@@ -94,7 +98,11 @@ function EnvironmentScene3(props: ComponentProps<typeof Environment>) {
         <boxGeometry args={[10, 10, 10]} />
         <meshStandardMaterial metalness={1} roughness={0} />
       </mesh>
-      <ContactShadows resolution={1024} position={[0, 0, 0]} scale={100} blur={2} opacity={1} far={10} />
+      {/* ContactShadows is not on the root entry: each renderer has its own */}
+      <PlatformSwitch
+        legacy={<LegacyContactShadows {...contactShadows} />}
+        webgpu={<WebGPUContactShadows {...contactShadows} />}
+      />
       <OrbitControls autoRotate={!shouldFreezeAnimations()} />
       <PerspectiveCamera position={[40, 40, 40]} makeDefault />
     </>

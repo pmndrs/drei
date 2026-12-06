@@ -10,6 +10,7 @@ import {
   DepthTexture,
   DepthFormat,
   FloatType,
+  HalfFloatType,
   RenderTarget,
   PlaneGeometry,
   Mesh,
@@ -18,6 +19,7 @@ import {
   Texture,
 } from '#three'
 import { MeshBasicNodeMaterial } from 'three/webgpu'
+import { withRenderTarget } from '@utils/renderState'
 import { texture, uv, uniformTexture } from 'three/tsl'
 import { useThree, useFrame } from '@react-three/fiber'
 
@@ -58,8 +60,9 @@ function useDepthBuffer({ size = 256, frames = Infinity }: UseDepthBufferOptions
     depthTexA.type = FloatType
     const tA = new RenderTarget(w, h, { depthTexture: depthTexA, depthBuffer: true })
 
-    // Target B: copy target for sampling (color buffer stores depth values)
-    const tB = new RenderTarget(w, h, { depthBuffer: false })
+    // Target B: copy target for sampling (color buffer stores depth values). Half float: 8 bits per
+    // channel would quantise the depth far too coarsely, and a float32 target is not filterable.
+    const tB = new RenderTarget(w, h, { depthBuffer: false, type: HalfFloatType })
 
     // Create TSL material for depth copy
     const depthTex = uniformTexture(new Texture())
@@ -104,19 +107,18 @@ function useDepthBuffer({ size = 256, frames = Infinity }: UseDepthBufferOptions
       if (frames === Infinity || frameCount.current < frames) {
         const { renderer, scene, camera } = state
 
-        // Step 1: Render scene depth to target A
-        // At this point, volumetric meshes should be hidden by their own useFrame callbacks
-        renderer.setRenderTarget(targetA as any)
-        renderer.render(scene, camera)
+        withRenderTarget(renderer, () => {
+          // Step 1: Render scene depth to target A
+          // At this point, volumetric meshes should be hidden by their own useFrame callbacks
+          renderer.setRenderTarget(targetA as any)
+          renderer.render(scene, camera)
 
-        // Step 2: Copy depth from A to B as a color texture using TSL
-        // This creates a separate render pass with B as render target
-        depthUniform.value = targetA.depthTexture!
-        renderer.setRenderTarget(targetB as any)
-        renderer.render(copyScene, copyCamera)
-
-        // Reset render target for main render
-        renderer.setRenderTarget(null)
+          // Step 2: Copy depth from A to B as a color texture using TSL
+          // This creates a separate render pass with B as render target
+          depthUniform.value = targetA.depthTexture!
+          renderer.setRenderTarget(targetB as any)
+          renderer.render(copyScene, copyCamera)
+        })
         frameCount.current++
       }
     },

@@ -13,6 +13,7 @@ import { Fn, uniform, uniformTexture, uv, vec4, vec2, float } from 'three/tsl'
 import { ThreeElements, useFrame, useThree } from '@react-three/fiber'
 import { ForwardRefComponent } from '@utils/ts-utils'
 import { withUniforms } from '@utils/withUniforms'
+import { saveClearState, withRenderTarget } from '@utils/renderState'
 
 //* Types ==============================
 
@@ -181,6 +182,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
       planeGeometry,
       depthMaterial,
       blurPlane,
+      blurCamera,
       horizontalBlurMaterial,
       verticalBlurMaterial,
       renderTargetBlur,
@@ -197,11 +199,22 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
       renderTargetBlur.texture.generateMipmaps = renderTarget.texture.generateMipmaps = false
 
       // Shadow plane geometry
-      const planeGeometry = new THREE.PlaneGeometry(actualWidth, actualHeight).rotateX(Math.PI / 2)
+      const planeGeometry = new THREE.PlaneGeometry(actualWidth, actualHeight)
 
       // Blur plane mesh
       const blurPlane = new THREE.Mesh(planeGeometry)
       blurPlane.visible = false
+
+      // The blur passes get a camera of their own that stays framed on the blur plane. The shadow
+      // camera moves with the component and would see the plane off-centre, or not at all.
+      const blurCamera = new THREE.OrthographicCamera(
+        -actualWidth / 2,
+        actualWidth / 2,
+        actualHeight / 2,
+        -actualHeight / 2,
+        -1,
+        1
+      )
 
       // TSL depth material
       const depthMaterial = new DepthNodeMaterial(opacity)
@@ -215,6 +228,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
         planeGeometry,
         depthMaterial,
         blurPlane,
+        blurCamera,
         horizontalBlurMaterial,
         verticalBlurMaterial,
         renderTargetBlur,
@@ -232,7 +246,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
         horizontalBlurMaterial.blurAmount = blurAmount / 256
 
         renderer.setRenderTarget(renderTargetBlur as any)
-        renderer.render(blurPlane, shadowCamera.current)
+        renderer.render(blurPlane, blurCamera)
 
         // Vertical blur pass
         blurPlane.material = verticalBlurMaterial
@@ -240,49 +254,53 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
         verticalBlurMaterial.blurAmount = blurAmount / 256
 
         renderer.setRenderTarget(renderTarget as any)
-        renderer.render(blurPlane, shadowCamera.current)
+        renderer.render(blurPlane, blurCamera)
 
         blurPlane.visible = false
       },
-      [renderer, blurPlane, horizontalBlurMaterial, verticalBlurMaterial, renderTarget, renderTargetBlur]
+      [renderer, blurPlane, blurCamera, horizontalBlurMaterial, verticalBlurMaterial, renderTarget, renderTargetBlur]
     )
 
     // Frame counter and state preservation
     let count = 0
-    let initialBackground: THREE.Color | THREE.Texture | null
-    let initialOverrideMaterial: THREE.Material | null
+    const savedClearColor = React.useMemo(() => new THREE.Color(), [])
 
     useFrame(() => {
       if (shadowCamera.current && (frames === Infinity || count < frames)) {
         count++
 
         // Store initial scene state
-        initialBackground = scene.background
-        initialOverrideMaterial = scene.overrideMaterial
+        const initialBackground = scene.background
+        const initialOverrideMaterial = scene.overrideMaterial
+        const initialVisible = ref.current.visible
+        const restoreClear = saveClearState(renderer, savedClearColor)
 
-        // Hide shadow plane during capture
-        ref.current.visible = false
-        scene.background = null
-        scene.overrideMaterial = depthMaterial
+        try {
+          // Hide shadow plane during capture
+          ref.current.visible = false
+          scene.background = null
+          scene.overrideMaterial = depthMaterial
 
-        // Render depth to shadow render target
-        // Clear to WHITE (multiply blend: white = no change)
-        renderer.setRenderTarget(renderTarget as any)
-        renderer.setClearColor(0xffffff, 1)
-        renderer.clear(true, true, false)
-        renderer.render(scene, shadowCamera.current)
+          withRenderTarget(renderer, () => {
+            // Render depth to shadow render target
+            // Clear to WHITE (multiply blend: white = no change)
+            renderer.setRenderTarget(renderTarget as any)
+            renderer.setClearColor(0xffffff, 1)
+            renderer.clear(true, true, false)
+            renderer.render(scene, shadowCamera.current!)
 
-        // Apply blur passes
-        blurShadows(blur)
-        if (smooth) blurShadows(blur * 0.4)
-
-        // Reset render target
-        renderer.setRenderTarget(null)
-
-        // Restore scene state
-        ref.current.visible = true
-        scene.overrideMaterial = initialOverrideMaterial
-        scene.background = initialBackground
+            // Apply blur passes
+            blurShadows(blur)
+            if (smooth) blurShadows(blur * 0.4)
+          })
+        } finally {
+          // Restore scene state. The previous visibility, not `true`; and the caller's clear
+          // colour, which used to be left white for the canvas.
+          restoreClear()
+          ref.current.visible = initialVisible
+          scene.overrideMaterial = initialOverrideMaterial
+          scene.background = initialBackground
+        }
       }
     })
 
@@ -309,7 +327,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
     return (
       <group rotation-x={Math.PI / 2} {...props} ref={ref}>
         {/* Shadow display plane - multiply blend darkens ground where shadows are */}
-        <mesh renderOrder={renderOrder} geometry={planeGeometry} scale={[1, -1, 1]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh renderOrder={renderOrder} geometry={planeGeometry} scale={[1, -1, 1]} rotation={[Math.PI, 0, 0]}>
           <meshBasicMaterial
             map={renderTarget.texture}
             blending={THREE.MultiplyBlending}

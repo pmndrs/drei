@@ -2908,14 +2908,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@monogrid/gainmap-js@npm:^3.0.6":
-  version: 3.0.6
-  resolution: "@monogrid/gainmap-js@npm:3.0.6"
+"@monogrid/gainmap-js@npm:^3.2.0":
+  version: 3.7.4
+  resolution: "@monogrid/gainmap-js@npm:3.7.4"
   dependencies:
     promise-worker-transferable: "npm:^1.0.4"
   peerDependencies:
     three: ">= 0.159.0"
-  checksum: 10c0/35f25e50b15fb55c4d38d08334337bbeff784a2b4a6c4069c1eaee49d1c4c27b2119e938efaa1417cfd9c99902355b0aaf8d9b9fc296748eb4cd26de81dd43f3
+  checksum: 10c0/6208b23907989f6bc3268469d609da099fc97dd9fe4d8a6133ed6e3c539bd3bcd8153d8253d95adeaf0ed9945739e23985673c051d9c7a390d2b3445159c66bd
   languageName: node
   linkType: hard
 
@@ -3333,20 +3333,20 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@playwright/test@npm:^1.45.2":
-  version: 1.45.2
-  resolution: "@playwright/test@npm:1.45.2"
+"@playwright/test@npm:^1.63.0":
+  version: 1.65.2
+  resolution: "@playwright/test@npm:1.65.2"
   dependencies:
-    playwright: "npm:1.45.2"
+    playwright: "npm:1.65.2"
   bin:
     playwright: cli.js
-  checksum: 10c0/24e86829cde9abc00519ee5dcf4eaa24d606c1d2339cc08b64a9a66588f0e009fb30be4aed15acad89aa1f5d8c11d6b10573e6d7b4bed3c2b870a8186792ebb7
+  checksum: 10c0/2f81480327d251b20bc25c5cf2893cc7811f8247fbfde1c72ab5c4ae8ac18a206131c125563ca84dbd6eb363f11ea6cf0e199740d62b776ceee66f2c93c01676
   languageName: node
   linkType: hard
 
-"@pmndrs/scheduler@npm:^0.3.0":
-  version: 0.3.0
-  resolution: "@pmndrs/scheduler@npm:0.3.0"
+"@pmndrs/scheduler@npm:^0.3.1":
+  version: 0.3.1
+  resolution: "@pmndrs/scheduler@npm:0.3.1"
   peerDependencies:
     react: ">=18"
     react-dom: ">=18"
@@ -3355,7 +3355,7 @@ __metadata:
       optional: true
     react-dom:
       optional: true
-  checksum: 10c0/e00755c864b1ab6c793758a746105ba68ace070e94531cab832fef808824c37f307f2e0eaf065c859aabdf85d2f56c8a16330acfb0805c9cd6d9f86f6be15f45
+  checksum: 10c0/12ed437e65d3bf092a0609220f9d0ad04050797a93b8282c80f6216c8b602fdf50c4e011fa1c873d35d45449326744404e2ac20275cb2097f196ef31a346cb6a
   languageName: node
   linkType: hard
 
@@ -3408,9 +3408,9 @@ __metadata:
     "@babel/runtime": "npm:^7.26.0"
     "@chromatic-com/storybook": "npm:^4.1.3"
     "@mediapipe/tasks-vision": "npm:0.10.17"
-    "@monogrid/gainmap-js": "npm:^3.0.6"
-    "@playwright/test": "npm:^1.45.2"
-    "@react-three/fiber": "npm:10.0.0-alpha.6"
+    "@monogrid/gainmap-js": "npm:^3.2.0"
+    "@playwright/test": "npm:^1.63.0"
+    "@react-three/fiber": "npm:10.0.0-beta.1"
     "@rollup/plugin-alias": "npm:^6.0.0"
     "@rollup/plugin-babel": "npm:^6.1.0"
     "@rollup/plugin-commonjs": "npm:^29.0.0"
@@ -3448,7 +3448,7 @@ __metadata:
     hls.js: "npm:^1.5.17"
     husky: "npm:^9.1.7"
     json: "npm:^11.0.0"
-    maath: "npm:^0.10.8"
+    math: "npm:^0.1.0"
     pixelmatch: "npm:^7.1.0"
     pngjs: "npm:^7.0.0"
     prettier: "npm:^3.3.3"
@@ -3493,12 +3493,12 @@ __metadata:
   languageName: unknown
   linkType: soft
 
-"@react-three/fiber@npm:10.0.0-alpha.6":
-  version: 10.0.0-alpha.6
-  resolution: "@react-three/fiber@npm:10.0.0-alpha.6"
+"@react-three/fiber@npm:10.0.0-beta.1":
+  version: 10.0.0-beta.1
+  resolution: "@react-three/fiber@npm:10.0.0-beta.1"
   dependencies:
     "@babel/runtime": "npm:^7.28.6"
-    "@pmndrs/scheduler": "npm:^0.3.0"
+    "@pmndrs/scheduler": "npm:^0.3.1"
     dequal: "npm:^2.0.3"
     its-fine: "npm:^2.1.1"
     react-use-measure: "npm:^2.1.7"
@@ -3513,7 +3513,7 @@ __metadata:
   peerDependenciesMeta:
     react-dom:
       optional: true
-  checksum: 10c0/a639065bab5cb3c9414ffe02d568fe6ccff07ed14d8027c55b9685d4ea6023591ad5e3f9f96c0eb2c8343fc19a4f71126d8231a7cfecebec226fdc678d58c9ba
+  checksum: 10c0/ddfab179206b232b1595c29f95955c7b334d457e60f324e4dddab23e16fce451fafb425a97ed1f6755c64ecfe0aedc9d6f82257df02a00451b628ea5df55145e
   languageName: node
   linkType: hard
 
@@ -8297,31 +8297,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"fsevents@npm:2.3.2":
-  version: 2.3.2
-  resolution: "fsevents@npm:2.3.2"
-  dependencies:
-    node-gyp: "npm:latest"
-  checksum: 10c0/be78a3efa3e181cda3cf7a4637cb527bcebb0bd0ea0440105a3bb45b86f9245b307dc10a2507e8f4498a7d4ec349d1910f4d73e4d4495b16103106e07eee735b
-  conditions: os=darwin
-  languageName: node
-  linkType: hard
-
 "fsevents@npm:~2.3.2, fsevents@npm:~2.3.3":
   version: 2.3.3
   resolution: "fsevents@npm:2.3.3"
   dependencies:
     node-gyp: "npm:latest"
   checksum: 10c0/a1f0c44595123ed717febbc478aa952e47adfc28e2092be66b8ab1635147254ca6cfe1df792a8997f22716d4cbafc73309899ff7bfac2ac3ad8cf2e4ecc3ec60
-  conditions: os=darwin
-  languageName: node
-  linkType: hard
-
-"fsevents@patch:fsevents@npm%3A2.3.2#optional!builtin<compat/fsevents>":
-  version: 2.3.2
-  resolution: "fsevents@patch:fsevents@npm%3A2.3.2#optional!builtin<compat/fsevents>::version=2.3.2&hash=df0bf1"
-  dependencies:
-    node-gyp: "npm:latest"
   conditions: os=darwin
   languageName: node
   linkType: hard
@@ -10420,16 +10401,6 @@ __metadata:
   languageName: node
   linkType: hard
 
-"maath@npm:^0.10.8":
-  version: 0.10.8
-  resolution: "maath@npm:0.10.8"
-  peerDependencies:
-    "@types/three": ">=0.134.0"
-    three: ">=0.134.0"
-  checksum: 10c0/fb61faac89567595f7e25f261f8a9750d0ced674fd16c77c6e486a0c4a00c572fa37969d613d017380f8ea4e8ff357d481dcd94240a104a7969bc7e95b9fe99e
-  languageName: node
-  linkType: hard
-
 "magic-string@npm:^0.25.7":
   version: 0.25.9
   resolution: "magic-string@npm:0.25.9"
@@ -10564,6 +10535,13 @@ __metadata:
   bin:
     marked: bin/marked.js
   checksum: 10c0/e09da211544b787ecfb25fed07af206060bf7cd6d9de6cb123f15c496a57f83b7aabea93340aaa94dae9c94e097ae129377cad6310abc16009590972e85f4212
+  languageName: node
+  linkType: hard
+
+"math@npm:^0.1.0":
+  version: 0.1.0
+  resolution: "math@npm:0.1.0"
+  checksum: 10c0/1cb47f1027c8cf2a988820cfc6ff0c9b7d41ff7fb8ed1c3579cdf9d9bd023b4813da631c58b362d3e730d40e12590f46f0ff48057543c3c4d0cdab8afbd31a7f
   languageName: node
   linkType: hard
 
@@ -12092,27 +12070,23 @@ __metadata:
   languageName: node
   linkType: hard
 
-"playwright-core@npm:1.45.2":
-  version: 1.45.2
-  resolution: "playwright-core@npm:1.45.2"
+"playwright-core@npm:1.65.2":
+  version: 1.65.2
+  resolution: "playwright-core@npm:1.65.2"
   bin:
     playwright-core: cli.js
-  checksum: 10c0/38f5ccb868c71573d65421faab5727cae0324760e6f8bf0b4053a6590a6c0c35ab4c7498ea32ae96b0e788a0ddf6e28b199b33729c5974aad5eb8a763316c792
+  checksum: 10c0/046623f10fcc617d85c363e0d5279bac2dba6929fe168c9ef468ca9a19acded9bb9dcb3281750820446ca2c247d89bcb224e2e6fc522187079d177e0ecf94fef
   languageName: node
   linkType: hard
 
-"playwright@npm:1.45.2":
-  version: 1.45.2
-  resolution: "playwright@npm:1.45.2"
+"playwright@npm:1.65.2":
+  version: 1.65.2
+  resolution: "playwright@npm:1.65.2"
   dependencies:
-    fsevents: "npm:2.3.2"
-    playwright-core: "npm:1.45.2"
-  dependenciesMeta:
-    fsevents:
-      optional: true
+    playwright-core: "npm:1.65.2"
   bin:
     playwright: cli.js
-  checksum: 10c0/9646ee3ab7af087f6abb753aacc8e7aed3f1856ad41968507dc2b271333dde9e4856ff086e389b291b5013f0625324b01588792095fcbc227d45e7527a54249f
+  checksum: 10c0/ba310775eafdc811a7c9c86c30eb058b3b062d6748618ebcef195d84ceb74dd7e4816f7162b7b61a06467d185f8d3ee144895fc9f28e30104c671d0b996954f4
   languageName: node
   linkType: hard
 

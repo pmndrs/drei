@@ -39,6 +39,7 @@ import { RenderTexture } from '@core/Portal/RenderTexture'
 import { RenderTarget } from '#drei-platform'
 import { ForwardRefComponent } from '@utils/ts-utils'
 import { withUniforms } from '@utils/withUniforms'
+import { saveClearState, withRenderTarget } from '@utils/renderState'
 
 //* Types ==============================
 
@@ -469,21 +470,20 @@ export const MeshPortalMaterial: ForwardRefComponent<PortalProps, PortalMaterial
         orthoCam.lookAt(0, 0, 0)
 
         const sg = makeSDFGenerator(resolution, resolution, gpuRenderer)
-        const previousTarget = gpuRenderer.getRenderTarget()
-        const previousClearColor = gpuRenderer.getClearColor(new THREE.Color())
-        const previousClearAlpha = gpuRenderer.getClearAlpha()
+        const restoreClear = saveClearState(gpuRenderer, new THREE.Color())
         let sdf: ReturnType<typeof sg.generate>
         try {
-          gpuRenderer.setClearColor(0x000000, 0)
-          gpuRenderer.setRenderTarget(maskRenderTarget)
-          gpuRenderer.render(tempMesh, orthoCam)
-          sdf = sg.generate(maskRenderTarget.texture)
+          sdf = withRenderTarget(gpuRenderer, () => {
+            gpuRenderer.setClearColor(0x000000, 0)
+            gpuRenderer.setRenderTarget(maskRenderTarget)
+            gpuRenderer.render(tempMesh, orthoCam)
+            return sg.generate(maskRenderTarget.texture)
+          })
         } catch (error) {
           sg.dispose()
           throw error
         } finally {
-          gpuRenderer.setRenderTarget(previousTarget)
-          gpuRenderer.setClearColor(previousClearColor, previousClearAlpha)
+          restoreClear()
           tempMesh.material.dispose()
         }
 
@@ -620,11 +620,14 @@ function ManagePortalScene({
             // If blend is ongoing (> 0 and < 1) then we need to render both the root scene
             // and the portal scene, both will then be mixed in the quad from above
             blendMat.blend = material.current.blend
-            state.renderer.setRenderTarget(buffer1)
-            state.renderer.render(scene, state.camera)
-            state.renderer.setRenderTarget(buffer2)
-            state.renderer.render(rootScene, state.camera)
-            state.renderer.setRenderTarget(null)
+            withRenderTarget(state.renderer, () => {
+              state.renderer.setRenderTarget(buffer1)
+              state.renderer.render(scene, state.camera)
+              state.renderer.setRenderTarget(buffer2)
+              state.renderer.render(rootScene, state.camera)
+            })
+            // The mix goes wherever the frame was going (the canvas at top level, not always), as
+            // the blend === 1 branch below renders into the current target too.
             quad.render(state.renderer)
           } else if (material.current?.blend === 1) {
             // However if blend is 1 we only need to render the portal scene

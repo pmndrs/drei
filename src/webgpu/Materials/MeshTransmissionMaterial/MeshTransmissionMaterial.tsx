@@ -13,7 +13,7 @@
  */
 
 import * as THREE from 'three/webgpu'
-import { MeshPhysicalNodeMaterial } from 'three/webgpu'
+import { MeshPhysicalNodeMaterial, PhysicalLightingModel } from 'three/webgpu'
 import {
   Fn,
   uniform,
@@ -56,8 +56,6 @@ import {
   screenUV,
 } from 'three/tsl'
 
-// Import the base lighting model and BRDF functions
-import PhysicalLightingModel from 'three/src/nodes/functions/PhysicalLightingModel.js'
 import { mx_fractal_noise_vec3 } from 'three/tsl'
 
 import * as React from 'react'
@@ -66,6 +64,7 @@ import { useFBO } from '@core/Portal/Fbo'
 import { DiscardMaterial } from '@webgpu/Materials/DiscardMaterial'
 import { ForwardRefComponent } from '@utils/ts-utils'
 import { withUniforms } from '@utils/withUniforms'
+import { withRenderTarget } from '@utils/renderState'
 
 const EnvironmentBRDF = /*@__PURE__*/ Fn(
   (inputs: {
@@ -135,6 +134,9 @@ export type MeshTransmissionMaterialProps = Omit<MeshTransmissionMaterialType, '
   samples?: number
   /** Buffer scene background (can be a texture, a cubetexture or a color), default: null */
   background?: THREE.Texture | THREE.Color
+  /** Give the buffers a stencil attachment, so stencil masks (useMask) apply to what is refracted.
+   *  Read on mount. Default: false */
+  stencilBuffer?: boolean
 }
 
 declare module '@react-three/fiber' {
@@ -730,6 +732,7 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
       background,
       anisotropy,
       anisotropicBlur,
+      stencilBuffer = false,
       debugMode = 0,
       ...props
     }: MeshTransmissionMaterialProps,
@@ -754,9 +757,10 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
 
     const fboBack = useFBO(
       backsideResolution || fboWidth,
-      backsideResolution ? Math.round((backsideResolution / screenWidth) * screenHeight) : fboHeight
+      backsideResolution ? Math.round((backsideResolution / screenWidth) * screenHeight) : fboHeight,
+      { stencilBuffer }
     )
-    const fboMain = useFBO(fboWidth, fboHeight)
+    const fboMain = useFBO(fboWidth, fboHeight, { stencilBuffer })
 
     // Initialize backside material on first render
     React.useEffect(() => {
@@ -781,11 +785,6 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
       }
     }, [fboBack.texture])
 
-    let oldBg: any
-    let oldEnvMapIntensity: number
-    let oldTone: THREE.ToneMapping
-    let parent: THREE.Object3D | undefined
-
     useFrame((state) => {
       ref.current.time = state.elapsed
       const renderer = state.renderer
@@ -795,96 +794,68 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
 
       // Render only if the buffer matches the built-in and no transmission sampler is set
       if (ref.current.buffer === fboMain.texture && !transmissionSampler) {
-        parent = (ref.current as any).__r3f?.parent?.object as THREE.Object3D | undefined
+        const parent = (ref.current as any).__r3f?.parent?.object as THREE.Mesh | undefined
 
         if (!parent) return
         // Save defaults
-        oldTone = renderer.toneMapping
-        oldBg = state.scene.background
-        oldEnvMapIntensity = ref.current.envMapIntensity
-
-        // Switch off tonemapping lest it double tone maps
-        renderer.toneMapping = THREE.NoToneMapping
-
-        // Set custom background if provided
-        if (background)
-          state.scene.background = background
-
-          // Use discardmaterial - parent invisible but shadows still cast
-        ;(parent as any).material = DiscardMaterial
+        const oldTone = renderer.toneMapping
+        const oldBg = state.scene.background
+        const oldMaterial = parent.material
 
         // For orthographic cameras, we need to update the projection matrix
         // to match the FBO aspect ratio, otherwise the frustum clips incorrectly
-        const camera = state.camera as any
-        const isOrtho = camera.isOrthographicCamera
-        let oldLeft: number, oldRight: number, oldTop: number, oldBottom: number
-        if (isOrtho) {
-          oldLeft = camera.left
-          oldRight = camera.right
-          oldTop = camera.top
-          oldBottom = camera.bottom
-          // Calculate the orthographic frustum for the FBO aspect ratio
-          const fboAspect = fboWidth / fboHeight
-          const screenAspect = screenWidth / screenHeight
-          if (Math.abs(fboAspect - screenAspect) > 0.001) {
+        const camera = state.camera as THREE.OrthographicCamera
+        const fboAspect = fboWidth / fboHeight
+        const adjustOrtho = camera.isOrthographicCamera && Math.abs(fboAspect - screenWidth / screenHeight) > 0.001
+        const { left: oldLeft, right: oldRight, top: oldTop, bottom: oldBottom } = camera
+
+        try {
+          // Switch off tonemapping lest it double tone maps
+          renderer.toneMapping = THREE.NoToneMapping
+          // Set custom background if provided
+          if (background) state.scene.background = background
+          // Use discardmaterial - parent invisible but shadows still cast
+          parent.material = DiscardMaterial
+
+          if (adjustOrtho) {
             // Adjust frustum to match FBO aspect while keeping the same view height
-            const viewHeight = oldTop - oldBottom
-            const newHalfWidth = (viewHeight * fboAspect) / 2
+            const newHalfWidth = ((oldTop - oldBottom) * fboAspect) / 2
             const centerX = (oldLeft + oldRight) / 2
             camera.left = centerX - newHalfWidth
             camera.right = centerX + newHalfWidth
             camera.updateProjectionMatrix()
           }
+
+          withRenderTarget(renderer, () => {
+            if (backside && backsideMaterialRef.current) {
+              // PASS 1: Render scene to fboBack (mesh invisible via DiscardMaterial)
+              renderer.setRenderTarget(fboBack)
+              renderer.clear()
+              renderer.render(state.scene, camera)
+
+              // PASS 2: Use SEPARATE material that samples fboBack, writes to fboMain
+              // This material's buffer is permanently set to fboBack.texture
+              parent.material = backsideMaterialRef.current
+              backsideMaterialRef.current.thickness = backsideThickness
+              backsideMaterialRef.current.side = THREE.BackSide
+              backsideMaterialRef.current.envMapIntensity = backsideEnvMapIntensity
+            }
+
+            // Render scene to fboMain (mesh invisible via DiscardMaterial, or backside material)
+            renderer.setRenderTarget(fboMain)
+            renderer.clear()
+            renderer.render(state.scene, camera)
+          })
+        } finally {
+          // Restore state for the final render: the main material's buffer is permanently fboMain
+          parent.material = oldMaterial
+          if (adjustOrtho) {
+            Object.assign(camera, { left: oldLeft, right: oldRight, top: oldTop, bottom: oldBottom })
+            camera.updateProjectionMatrix()
+          }
+          state.scene.background = oldBg
+          renderer.toneMapping = oldTone
         }
-
-        if (backside && backsideMaterialRef.current) {
-          // PASS 1: Render scene to fboBack (mesh invisible via DiscardMaterial)
-          renderer.setRenderTarget(fboBack)
-          renderer.clear()
-          state.renderer.render(state.scene, state.camera)
-
-          // PASS 2: Use SEPARATE material that samples fboBack, writes to fboMain
-          // This material's buffer is permanently set to fboBack.texture
-          ;(parent as any).material = backsideMaterialRef.current
-          backsideMaterialRef.current.thickness = backsideThickness
-          backsideMaterialRef.current.side = THREE.BackSide
-          backsideMaterialRef.current.envMapIntensity = backsideEnvMapIntensity
-
-          renderer.setRenderTarget(fboMain)
-          renderer.clear()
-          state.renderer.render(state.scene, state.camera)
-
-          // PASS 3 prep: Switch to main material for final screen render
-          // Main material's buffer is permanently fboMain.texture
-          ;(parent as any).material = ref.current
-          ref.current.thickness = thickness
-          ref.current.side = side
-          ref.current.envMapIntensity = oldEnvMapIntensity
-        } else {
-          // NO BACKSIDE: Render scene to fboMain (mesh invisible via DiscardMaterial)
-          renderer.setRenderTarget(fboMain)
-          renderer.clear()
-          state.renderer.render(state.scene, state.camera)
-
-          // Switch to main material for final screen render
-          ;(parent as any).material = ref.current
-          ref.current.thickness = thickness
-          ref.current.side = side
-        }
-
-        // Restore orthographic camera if we modified it
-        if (isOrtho && Math.abs(fboWidth / fboHeight - screenWidth / screenHeight) > 0.001) {
-          camera.left = oldLeft!
-          camera.right = oldRight!
-          camera.top = oldTop!
-          camera.bottom = oldBottom!
-          camera.updateProjectionMatrix()
-        }
-
-        // Restore state for final screen render
-        state.scene.background = oldBg
-        renderer.setRenderTarget(null)
-        renderer.toneMapping = oldTone
       }
     })
 

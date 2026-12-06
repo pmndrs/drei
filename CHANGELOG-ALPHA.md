@@ -138,7 +138,110 @@ of `yarn test`.
 `src/utils/drei-platform.ts`, `src/utils/drei-platform-webgpu.ts`,
 `component-overrides.json`
 
+#### drei depends on `math` instead of the deprecated `maath` (#2874)
+
+[`math`](https://github.com/pmndrs/math) 0.1.0 replaces `maath`, by @smeng9. What users can notice:
+
+- drei no longer installs `maath`. An app that imports `maath` without listing it in its own
+  `package.json` has to add it.
+- `math` has no counterpart to maath's `easing.damp` family (`maxSpeed`, `eps`, the "still moving"
+  return value, the Vector3/Euler/Quaternion/lookAt variants; tracked in pmndrs/math#94), so drei
+  keeps an internal port on top of `math`'s `spring.damp`. `ScrollControls`, `PresentationControls`,
+  `MotionPathControls` and `FaceControls` keep their props and defaults. The spring is now solved
+  exactly where maath approximated the exponential, so damped values differ slightly: by at most
+  1.2e-3 × the distance travelled at 30 fps and up with a damping of 0.1 s or more, about 2e-3 ×
+  while `maxSpeed` limits the motion, and more on long frames (8.6e-2 × with 250 ms frames at 0.1 s).
+  Motion settles, and stops invalidating under `frameloop="demand"`, on the same frame as before
+  or one frame apart (usually earlier), and up to four frames apart around 250 ms frames.
+- drei no longer writes a `__damp` field onto what it damps (`useScroll()` state, the camera or
+  object of `MotionPathControls`). If your code also damps one of those with maath's `easing`, the
+  two no longer share a velocity.
+- `math` has no `RoundedPlaneGeometry`; the `Image` docs now define a small one on `ShapeGeometry`.
+
+**Files changed:** `package.json`, `yarn.lock`, `src/utils/damp.ts` (new), `src/utils/damp.test.ts`
+(new), `src/utils/damp.maath.test.ts` (new), `src/utils/damp.maath-reference.json` (new),
+`vitest.config.ts`, `src/core/Controls/ScrollControls/ScrollControls.tsx`,
+`src/core/Controls/MotionPathControls/MotionPathControls.tsx`,
+`src/core/Controls/PresentationControls/PresentationControls.tsx`,
+`src/external/Controls/FaceControls/FaceControls.tsx`, `FaceControls.stories.tsx`,
+`Points.stories.tsx`, `Instances.stories.tsx`, `src/legacy/Materials/Image/Image.docs.mdx`,
+`docs/abstractions/image.mdx`, `examples/package.json`, `examples/yarn.lock`,
+`examples/src/demos/core/controls/FaceControls.tsx`
+
+#### `Bounds` frames perspective cameras closer (#2900)
+
+`Bounds` computed the perspective fit distance with `Math.atan` where the framing formula needs
+`Math.tan`, so `fit` and `reset()` stopped the camera further away than `margin` asks for. It now
+uses `tan`: with the same `margin` the camera ends closer and the object fills more of the view, by
+a factor that grows with the field of view:
+
+| fov | old distance, relative to the new one | camera now closer by |
+| --- | ------------------------------------- | -------------------- |
+| 35  | 1.06 ×                                | 6%                   |
+| 50  | 1.13 ×                                | 12%                  |
+| 75  | 1.32 ×                                | 24%                  |
+| 90  | 1.50 ×                                | 33%                  |
+
+With r3f v10's default camera (fov 50) that is 12%; at fov 75, r3f v9's default, 24%. The same
+distance feeds `clip()` (camera `near`/`far`, `controls.maxDistance`) and `getSize().distance`, so
+those shrink by the same factor. Orthographic cameras are unchanged. To keep the old framing,
+multiply `margin` by the factor in the second column for your fov.
+
+**Files changed:** `src/core/Staging/Bounds/Bounds.tsx`, `test/browser/Bounds.test.tsx` (new)
+
+#### `Select` calls `onChange` on every selection change (#2726, #2170)
+
+`onChange` is documented as the callback for selection changes, but it only fired while a box
+selection was being dragged, so click selections, shift-click toggles and deselecting by clicking
+empty space never reached it. It now fires on every change, including once on mount with `[]`.
+During a box drag it fires as before. `onChangePointerUp` is unchanged: it still fires whenever the
+selection changes with the pointer up, and once when a box drag ends. Code that used both callbacks
+for a click selection now gets the same array from each.
+
+**Files changed:** `src/core/UI/Select/Select.tsx`, `test/browser/Select.test.tsx` (new)
+
 ### Internal
+
+#### The `CurveModifier` story draws its curve with a `Line` (#2803)
+
+The story drew the closed curve with a `LineLoop`, which `WebGPURenderer` does not support: every
+frame logged "Objects of type THREE.LineLoop are not supported". A closed `CatmullRomCurve3`'s points
+end where they start, so a plain `Line` draws the same loop on both renderers. The component itself
+still uses three's GLSL `Flow` on both builds, so on WebGPU the mesh is not bent. three's
+`CurveModifierGPU` `Flow` is not a drop-in: its `uniforms` are plain numbers rather than
+`{ value }` objects, so the documented `ref.current.uniforms.pathOffset.value = ...` would throw.
+
+**Files changed:** `src/core/Geometry/CurveModifier/CurveModifier.stories.tsx`
+
+#### `Instances` and `ScreenQuad` stories render on both renderers (#2803)
+
+Both components are renderer-agnostic, but their stories drew with a GLSL `ShaderMaterial`, which
+`WebGPURenderer` cannot compile ("NodeBuilder: Material "ShaderMaterial" is not compatible"), so on
+the default build the story showed nothing. Each story now picks its material with `PlatformSwitch`:
+the GLSL one on `WebGLRenderer`, the same shader in TSL on `WebGPURenderer`. `ScreenQuad`'s JSDoc
+shows both, with the clip-space pass-through vertex stage the triangle needs.
+
+**Files changed:** `src/core/Helpers/Instances/Instances.stories.tsx`,
+`src/core/Geometry/ScreenQuad/ScreenQuad.stories.tsx`, `src/core/Geometry/ScreenQuad/ScreenQuad.tsx`
+
+#### The `Environment` "Ground" story uses each renderer's `ContactShadows` (#2803)
+
+The story imported the WebGL `ContactShadows` directly, so on the WebGPU build it logged
+`NodeBuilder: Material "MeshDepthMaterial" is not compatible` and `... "ShaderMaterial" is not
+compatible` and drew no shadow. `Environment` itself was fine. The story now picks the legacy or the
+WebGPU `ContactShadows` with `PlatformSwitch`.
+
+**Files changed:** `src/core/Staging/Environment/Environment.stories.tsx`
+
+#### The migration guide lists what is WebGL-only (#2803)
+
+`devDocs/MIGRATION_V10_TO_V11.md` names the components with no WebGPU implementation (`Stars`,
+`Effects`, `AsciiRenderer`, `shaderMaterial`, `useBoxProjectedEnv`, `ShadowAlpha`, `Text`, `Splat`),
+where each is imported from, and the WebGPU alternative where there is one. They get no stubs on
+the root entry: an import of them there fails to resolve rather than rendering wrongly. The guide no
+longer lists `Text` and `Splat` among the renderer-agnostic components.
+
+**Files changed:** `devDocs/MIGRATION_V10_TO_V11.md`
 
 #### Chromatic captures stories instead of timing out
 
@@ -235,6 +338,69 @@ stories clean, so it disappears with a Playwright bump.
 **Files changed:** `.storybook/gpuErrors.ts` (new), `.storybook/vitest.setup.ts`,
 `.storybook/Setup.tsx`, `vite.config.mts`
 
+#### Playwright bumped; WebGPU error allowlist removed (#2844)
+
+`@playwright/test` goes from `^1.45.2` to `^1.63.0`, so the story run uses a Chromium whose Dawn
+parses three's `@interpolate(flat, either)` mipmap WGSL. The allowlist for that parse error and its
+cascade is gone from `.storybook/gpuErrors.ts`: with `DREI_STRICT_GPU=1` any uncaptured WebGPU error
+now fails the story. The parity test also runs again: it resolves `__dirname` under ESM, opens
+`iframe` instead of `iframe.html`, finds the canvas under `#storybook-root`, and skips docs entries
+and stories tagged `legacyOnly` or `webgpuOnly`.
+
+**Files changed:** `package.json`, `yarn.lock`, `.storybook/gpuErrors.ts`,
+`.storybook/vitest.setup.ts`, `test/parity/platform-parity.test.ts`
+
+#### Reject colliding generated documentation outputs (#2812)
+
+The docs generator now validates discovered output paths before backing up or writing docs.
+Conflicting components report both source paths and the shared destination, and generation exits
+with a failure status. Watch mode rejects conflicting additions without replacing its tracked map.
+This is a safeguard only; renderer-specific discovery and the shared-page model remain unchanged.
+
+**Files changed:** `scripts/generate-docs.ts`
+
+#### WebGL-only legacy stories are limited to the legacy renderer (#2843)
+
+Seven legacy story files rendered WebGL-only components (GLSL materials, `onBeforeCompile`) on the
+WebGPU renderer. Whole-file WebGL stories (AccumulativeShadows, ContactShadows, ShadowAlpha, Stars)
+are now tagged `legacyOnly` and pass `limitedTo="legacy"` to `<Setup>`; Stars drops its `dual` tag,
+since the WebGPU Stars was removed. In mixed files only the story that imports the legacy component
+directly (MeshDistortMaterial and MeshWobbleMaterial `Ref`, SpotLight `Shadows`) is limited, through
+`parameters.limitedTo`.
+
+**Files changed:** stories for AccumulativeShadows, ContactShadows, MeshDistortMaterial,
+MeshWobbleMaterial, ShadowAlpha, SpotLight and Stars in `src/legacy/`
+
+#### `Bounds` has a story (#2752)
+
+`Staging/Bounds` frames two meshes with `<Bounds fit clip observe>` and exposes `fit`, `clip`,
+`observe` and `margin` as controls. It renders under the build's renderer.
+
+**Files changed:** `src/core/Staging/Bounds/Bounds.stories.tsx` (new), `component-status.json`,
+`component-status.generated.ts`
+
+#### The WebGL `GradientTexture` has a story (#2749)
+
+Only the WebGPU `GradientTexture` had stories. `Textures/GradientTexture` now shows the legacy one,
+linear and radial, with `stops`, `colors`, `type`, `size`, `width` and `innerCircleRadius` as
+controls. It is tagged `legacyOnly` and pinned to the WebGL renderer.
+
+**Files changed:** `src/legacy/Textures/GradientTexture/GradientTexture.stories.tsx` (new),
+`component-status.json`, `component-status.generated.ts`
+
+#### Dead links in the docs (#2882)
+
+Four doc links pointed nowhere: in-page anchors on pages with no such heading (`useTrail` to
+`Trail`, `useSurfaceSampler` to `Sampler`) and repository paths written as if relative to the
+repository root (`CONTRIBUTING`, the `useGLTF` source line with the draco decoder version). They now
+use full URLs, and the repository links follow v11's layout (`devDocs/CONTRIBUTING.md`,
+`src/core/Loaders/useGLTF/useGLTF.tsx`). The `pmnd.rs/discord` link in `CONTRIBUTING`, which
+returns 404, now points to `discord.gg/poimandres`. The other links #2882 fixed are no longer in
+the v11 docs.
+
+**Files changed:** `docs/misc/trail-use-trail.mdx`, `docs/misc/use-surface-sampler.mdx`,
+`docs/getting-started/introduction.mdx`, `docs/loaders/gltf-use-gltf.mdx`, `devDocs/CONTRIBUTING.md`
+
 ### Features
 
 #### Three.js Inspector for R3F v10
@@ -250,7 +416,350 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 **Files changed:** `src/webgpu/Performance/Inspector`, `src/webgpu/index.ts`,
 `scripts/generate-native-exports.ts`, `examples/src/demos/componentRegistry.tsx`
 
+#### `MeshTransmissionMaterial` takes a `stencilBuffer` prop (#2748)
+
+The buffers `MeshTransmissionMaterial` renders the scene into had no stencil attachment, so stencil
+masks (`useMask`) hid geometry in the main render but not in what the material refracts. The new
+`stencilBuffer` prop, on both implementations (legacy and WebGPU), gives both buffers one. It is
+read on mount, defaults to `false`, and changes nothing else: buffer sizes are as before. The canvas
+needs a stencil buffer as well (`gl={{ stencil: true }}`).
+
+**Files changed:** `src/legacy/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`,
+`src/legacy/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.docs.mdx`,
+`src/webgpu/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`,
+`test/browser/MeshTransmissionMaterial.test.tsx` (new), `vite.config.mts`
+
 ### Bug Fixes
+
+#### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
+
+The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the
+default (WebGPU) `Canvas` cannot compile, while the TSL version shipped only from `/webgpu`.
+`Outlines` now resolves through `#drei-platform` like `Trail`: the WebGPU build gets the TSL
+implementation and `/legacy` keeps the GLSL one, which moved to `src/legacy/Effects/Outlines`. The
+TSL version also ignored `screenspace`: both branches pushed vertices out in local units, so
+`screenspace thickness={4}` drew a hull four units thick. It now offsets in clip space as the GLSL
+version does, so the thickness is in drawing-buffer pixels at any distance. The props are the same
+on both renderers.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`,
+`src/legacy/Effects/Outlines/` (moved from `src/experimental/Effects/Outlines/Outlines.tsx`),
+`src/legacy/Effects/index.ts`, `src/legacy/Materials/index.ts`, `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `src/webgpu/Effects/Outlines/Outlines.tsx`,
+`test/browser/Outlines.test.tsx`, `component-overrides.json`
+
+#### `useDepthBuffer` from the root entry is the WebGPU implementation; `frames` holds (#2803, #2825)
+
+The root and `/webgpu` entries exported the single-target `useDepthBuffer` from `core/`, which
+renders the scene into a target and returns that target's `DepthTexture`. A mesh in the scene that
+samples it is then drawn into the very target it samples: WebGPU rejects that usage, and the WebGL
+backend reports a feedback loop (`INVALID_OPERATION`). The ping-pong version in
+`src/webgpu/Helpers/useDepthBuffer`, which copies the depth into a second target, was not exported
+from any entry. `useDepthBuffer` now resolves through `#drei-platform`: the WebGPU build gets the
+ping-pong version, `/legacy` keeps the single-target one. This also gives `/webgpu`'s `SpotLight` the
+`depthCapture` phase it orders itself around. On WebGPU the hook returns a colour texture with the
+depth in its red channel instead of a `DepthTexture`; sample `.r` / `.x` as before. Its copy target
+was 8 bits per channel, which quantised the depth too coarsely for soft edges; it is half float now.
+
+The single-target version kept its capture count in a `let` in the hook body, so every re-render
+started the count again and `frames` only held while the component never re-rendered. It is a ref
+now, as in the WebGPU version.
+
+**Files changed:** `src/core/Helpers/useDepthBuffer/useDepthBuffer.ts`,
+`src/legacy/Helpers/useDepthBuffer/` (moved from `src/core/Helpers/useDepthBuffer/useDepthBuffer.ts`),
+`src/webgpu/Helpers/useDepthBuffer/useDepthBuffer.ts`, `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `test/browser/useDepthBuffer.test.tsx` (new)
+
+#### `Splat` says plainly that it is WebGL-only (#2803, #2818)
+
+`Splat` draws with a GLSL `ShaderMaterial` and reads the WebGL context and `WebGLRenderer`
+internals, so it cannot run on `WebGPURenderer`, and it will not be ported: it is now `wont-port`.
+It already refused a non-WebGL renderer before loading, but the message ("Splat requires
+WebGLRenderer. Import Canvas from @react-three/fiber/legacy.") did not say why or where `Splat` comes
+from. It now names `<Splat>`, the cause, and the fix: render it in a `Canvas` from
+`@react-three/fiber/legacy`, importing `Splat` from `@react-three/drei` or `/external` (it is not in
+`/legacy`, which does not re-export `external/`).
+
+**Files changed:** `src/external/Geometry/Splat/Splat.tsx`, `test/browser/Splat.test.tsx` (new),
+`component-overrides.json`
+
+#### `ShadowAlpha` is exported from `/legacy` again
+
+`src/legacy/Staging/index.ts` did not list `ShadowAlpha`, so no entry exported it: the component was
+in the tree, with a story and docs, but `import { ShadowAlpha } from '@react-three/drei/legacy'`
+failed. It is exported from `/legacy` now. It stays WebGL-only (it patches the depth material's GLSL).
+
+**Files changed:** `src/legacy/Staging/index.ts`
+
+#### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)
+
+`ScrollControls` measured its scroll length once, when it attached the scroll listener. If
+something under the `Canvas` suspended, the canvas was hidden with `display: none` at that moment:
+the length read 0, the threshold went negative and the scene scrolled the opposite way. The
+length is now measured on every scroll.
+
+**Files changed:** `src/core/Controls/ScrollControls/ScrollControls.tsx`,
+`test/browser/ScrollControls.test.tsx` (new)
+
+#### `ContactShadows` blurs correctly away from the origin (#2758)
+
+The blur passes rendered a plane fixed at the world origin through the shadow camera, which moves
+with the component. Placed anywhere but the origin, the shadow was blurred off-centre and
+cropped, or lost entirely once the camera no longer saw the plane. Both implementations, legacy
+and WebGPU, now blur through a camera of their own that stays on the blur plane. Shadows at the
+origin are unchanged.
+
+**Files changed:** `src/legacy/Materials/ContactShadows/ContactShadows.tsx`,
+`src/webgpu/Staging/ContactShadows/ContactShadows.tsx`, `test/browser/ContactShadows.test.tsx` (new)
+
+#### `Html` recomputes occlusion when `occlude` changes (#2757, #2702)
+
+`Html` only recomputed occlusion when the camera or the object moved, so toggling `occlude` or
+passing new occluders changed nothing (visibility, `onOcclude`, z-index range) until something
+moved. A change of the prop now forces one recompute on the next frame and invalidates, so it also
+applies under `frameloop="demand"`. `occlude` arrays are compared item by item, so an inline
+`occlude={[ref]}` does not schedule a frame on every render.
+
+**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`
+
+#### `TrackballControls` works under `frameloop="demand"` (#2756, #2745)
+
+three's `TrackballControls` applies input only in `update()`, which drei runs in `useFrame`, and
+dispatches `change` only from `update()`. Under `frameloop="demand"` nothing scheduled the first
+frame, so dragging and zooming did nothing. The controls now invalidate on `start` and on pointer
+moves during a drag; damping keeps the loop going through `change` until it settles, and an idle
+pointer still renders nothing.
+
+**Files changed:** `src/core/Controls/TrackballControls/TrackballControls.tsx`,
+`test/browser/TrackballControls.test.tsx` (new)
+
+#### `Backdrop` props are typed with `BackdropProps` (#2751)
+
+`Backdrop` exported `BackdropProps` but did not use it, so TypeScript inferred its props from the
+destructuring: `children` was required, and `receiveShadow` and the group props (`position`,
+`scale`, ...) were `any`. `<Backdrop />` without children failed to typecheck, and a wrong
+`position` passed. Type-only; the emitted JavaScript is unchanged.
+
+**Files changed:** `src/core/Staging/Backdrop/Backdrop.tsx`
+
+#### `useTexture` passes keyed textures to `onLoad` (#2696)
+
+With a record input (`useTexture({ map: ..., normalMap: ... }, onLoad)`), `onLoad` received the
+textures as an array in the record's order, though it is typed, and the hook returns, the record
+keyed by name. `onLoad` now receives the same keyed object the hook returns. Array and string
+inputs are unchanged.
+
+**Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx` (new)
+
+#### `GradientTexture` redraws when any gradient input changes (#2750)
+
+The gradient canvas was memoized on `stops` alone, so changing `colors`, `size`, `width`, `type`
+or the circle radii kept the old texture until `stops` changed identity. Both implementations,
+legacy and WebGPU, now redraw when any of them changes. As with `stops` already, an inline
+`colors={[...]}` array creates a new texture on every render; keep it stable (a constant or
+`useMemo`) if the component re-renders often.
+
+**Files changed:** `src/legacy/Textures/GradientTexture/GradientTexture.tsx`,
+`src/webgpu/Textures/GradientTexture/GradientTexture.tsx`, `test/browser/GradientTexture.test.tsx` (new)
+
+#### `Outlines` disposes its creased geometry on unmount (#2912)
+
+The unmount cleanup read the outline group from its ref, which React has already cleared by then, so
+the creased copy of the parent's geometry leaked once per unmount (`renderer.info.memory.geometries`
+grew by one each time an outline was toggled off). Whether the outline held a copy was also decided
+from the current `angle`: switching `angle` to `0` leaked the copy, and switching from `0` to a
+crease angle disposed the parent mesh's own geometry. Both implementations, the GLSL one in
+`/experimental` and the WebGPU one, now keep the group from setup and dispose the outline geometry
+only when it is a copy.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`,
+`src/webgpu/Effects/Outlines/Outlines.tsx`, `test/browser/Outlines.test.tsx`
+
+#### `useTexture` returns the same record while its textures are unchanged (#2849, #2768)
+
+The record form was mapped in a memo keyed on the input object, which is usually an inline literal
+(`useTexture({ map: '/a.png' })`) and so new on every render: the hook returned a new object on
+every render, and effects or memos that depended on it re-ran every time. It now returns the
+previous record while the keys and their textures are the same, and a new one when a key, a URL
+or a loaded texture changes. Array and string inputs are unchanged.
+
+**Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx`
+
+#### `useGLTF` imports the meshopt decoder only when a model needs it (#2684)
+
+`useGLTF` imported three's `MeshoptDecoder` statically, so every app that used drei's GLTF loading
+carried the decoder and its embedded WASM (about 26 kB minified) in the main bundle, and compiled
+the WASM at startup, whether or not a model was meshopt-compressed. The loader now gets a small
+stand-in that imports the decoder on the first meshopt-compressed buffer. `meshopt` still defaults
+to `true`, `preload` and `extendLoader` behave as before, and the loader is still configured
+synchronously. In a Vite/esbuild consumer bundle the main chunk shrinks by 26 kB and the decoder
+becomes its own lazy chunk.
+
+**Files changed:** `src/core/Loaders/useGLTF/useGLTF.tsx`, `src/core/Loaders/useGLTF/useGLTF.docs.mdx`,
+`test/browser/useGLTF.test.tsx` (new)
+
+#### `Svg` keeps a user's `renderOrder` (#2137)
+
+`Svg` numbers its fill and stroke meshes `0, 1, 2, ...` so overlapping paths draw in document order,
+and that numbering overwrote any `renderOrder` the user gave, on `Svg` or in `fillMeshProps` /
+`strokeMeshProps`. The numbering now starts from that value: `<Svg renderOrder={10}>` gives
+`10, 11, 12, ...`, and `strokeMeshProps={{ renderOrder: 100 }}` lifts every stroke above the fills.
+Without a `renderOrder` the output is unchanged.
+
+**Files changed:** `src/core/Helpers/Svg/Svg.tsx`, `test/browser/Svg.test.tsx` (new)
+
+#### `TransformControls` shows its gizmo again
+
+Since three r169 `TransformControls` is no longer a scene object: the gizmo is the object returned
+by `controls.getHelper()`. v11 moved from three-stdlib's controls to three's own and only mounted
+the controls, so nothing was drawn and there were no handles to drag. The helper is now part of
+the scene.
+
+**Files changed:** `src/core/Gizmos/TransformControls/TransformControls.tsx`,
+`test/browser/TransformControls.test.tsx`
+
+#### `TransformControls` passes `minX`/`maxX`/... and the plane toggles to the controls (#2337)
+
+three's `TransformControls` clamps a translated object to `minX`/`maxX`/`minY`/`maxY`/`minZ`/`maxZ`
+and hides plane handles with `showXY`/`showYZ`/`showXZ`/`showXYZE`/`showE`, but drei spread those
+props onto the group it wraps the children in, so they had no effect. They now go to the controls
+and are typed (`@types/three` spells one of them `minx`).
+
+**Files changed:** `src/core/Gizmos/TransformControls/TransformControls.tsx`,
+`test/browser/TransformControls.test.tsx` (new)
+
+#### `SpriteAnimator` loads image-only sprite sheets again (#2251)
+
+`<SpriteAnimator textureImageURL="sheet.png" numberOfFrames={8} />` rendered nothing: the component
+loaded only when `textureDataURL` was set as well, although `useSpriteLoader` splits a sheet without
+JSON into `numberOfFrames`. It now loads whenever `textureImageURL` is set, and an `Image only` story
+shows it.
+
+**Files changed:** `src/core/Helpers/SpriteAnimator/SpriteAnimator.tsx`,
+`src/core/Helpers/SpriteAnimator/SpriteAnimator.stories.tsx`, `test/browser/SpriteAnimator.test.tsx` (new)
+
+#### `GizmoHelper` orbits the controls target, not the world origin (#2374)
+
+Clicking a gizmo axis measured the camera's distance to a module-level `Vector3` that was never
+assigned, so with the target (controls target or `onTarget`) off the origin the camera landed at
+its distance from `(0, 0, 0)` and drifted further with every click. The tween now keeps the
+camera's distance to the focus point. `GizmoHelper` without default controls also no longer throws
+every frame of a tween (`state.controls` is `null` then).
+
+**Files changed:** `src/core/Gizmos/gizmo/GizmoHelper.tsx`, `test/browser/GizmoHelper.test.tsx` (new),
+`vite.config.mts`
+
+#### `Html transform` stays on its projected position at odd canvas sizes (#2783)
+
+With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its
+object. The outer translate and the wrapper's perspective origin were rounded separately, and the
+half-pixel gap between them is magnified by the perspective. Both now derive from the wrapper size,
+and the transformed divs use `transform-origin: 0 0`, which also removes the half-pixel origin
+Safari rounds at DPR 1 (#720). `pixelPerfect` no longer applies in transform mode; it still snaps
+the non-transform position.
+
+**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`
+
+#### `Outlines` `screenspace` is no longer inverted (#2072)
+
+#2048 changed the `screenspace` uniform from `float` to `bool` and rewrote `screenspace == 0.0` as
+`screenspace`, which swapped the two branches. Since then the default treated `thickness` as pixels
+(the default `0.05` drew nothing), and `screenspace` treated it as world units (`thickness={4}`
+wrapped the mesh in a hull four units thick). The branches are back the right way round:
+`screenspace` thickness is in drawing-buffer pixels at any distance, the default is in world units.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`, `docs/abstractions/outlines.mdx`,
+`test/browser/Outlines.test.tsx` (new), `vite.config.mts`
+
+#### `MeshTransmissionMaterial` no longer bundles a second copy of three's nodes (#2905)
+
+The WebGPU `MeshTransmissionMaterial` imported `PhysicalLightingModel` from
+`three/src/nodes/functions/PhysicalLightingModel.js`. three lists `./src/nodes/**/*` as having
+side effects, so bundlers kept that copy of the node code next to `three/webgpu`, even in apps that
+never use the material. It now imports the same class from `three/webgpu`. In a minimal Vite build
+next to `three/webgpu`, the deep import added 410 KB (86 KB gzip); the `three/webgpu` import adds
+nothing.
+
+**Files changed:** `src/webgpu/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`
+
+#### `FaceLandmarker` no longer hangs the page under StrictMode (#2873)
+
+The FaceControls example made the page unresponsive as soon as it loaded.
+`FaceLandmarker` closed its MediaPipe instance in an effect cleanup. React's
+StrictMode runs that cleanup and then the effect again on the same component,
+so the tree kept using a closed landmarker, and `detectForVideo` on it never
+returns. The close now waits a tick and is cancelled if the effect runs again
+for the same instance. Real unmounts and option changes still close it.
+
+`useVideoFrame` (used by `VideoTexture` and `WebcamVideoTexture` for
+`onVideoFrame`) also did not store the handle of its first
+`requestVideoFrameCallback`. A cleanup before the first frame, which StrictMode
+always causes, cancelled nothing and left a second callback loop running, so
+`onVideoFrame` ran twice per frame.
+
+**Files changed:** `src/external/Helpers/FaceLandmarker/FaceLandmarker.tsx`,
+`src/core/Textures/VideoTexture/VideoTexture.tsx`
+
+#### `GizmoHelper` lands the camera exactly on the clicked axis (#2763)
+
+The tween stopped once the camera was within 0.01 rad of the target, which
+left it slightly off the requested axis. For the top and bottom views that
+offset sits on the orbit pole, where `OrbitControls` derives its azimuth from
+the camera position, so the view ended up rotated by an amount that depended
+on where the camera started. Measured on the example over 8 starting
+positions, the −Y view's azimuth varied by up to 88.6°. The last frame now
+snaps onto the target rotation and goes through the same update path as the
+animation frames, which also adds the missing `invalidate()` for
+`frameloop="demand"`.
+
+**Files changed:** `src/core/Gizmos/gizmo/GizmoHelper.tsx`
+
+#### Defer Html root teardown outside React commits (#2867)
+
+Html now defers its DOM root unmount until React has finished committing. Effect
+replay cancels a pending teardown and retains the existing root. Browser regressions
+cover cleanup with and without StrictMode, label remounts, portal moves, and transform
+changes with both renderer classes. WebGPURenderer uses its WebGL backend in these tests.
+They run as the `browser` project in `vite.config.mts`, next to the stories (`yarn test:stories`).
+
+**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`, `vite.config.mts`
+
+#### `Environment` loads gainmap files on WebGPU (#2842)
+
+`<Environment files="*.jpg">` (and `.jpeg`/`.webp`) threw
+`TypeError: renderer.readRenderTargetPixels is not a function` on WebGPU. The
+root `@monogrid/gainmap-js` entry only ships WebGL loaders, which read the
+decoded gain map back with the synchronous `readRenderTargetPixels`; the WebGPU
+renderer only has `readRenderTargetPixelsAsync`. Since 3.2.0 the package also
+ships WebGPU loaders at `@monogrid/gainmap-js/webgpu`, with the same API.
+
+`useEnvironment` now takes `GainMapLoader` and `HDRJPGLoader` from
+`#drei-platform`, so the root, `/core`, `/webgpu` and `/native` entries (all
+built with the WebGPU aliases) get the WebGPU loaders, and only `/legacy` keeps
+the WebGL ones. The minimum `@monogrid/gainmap-js` is now 3.2.0. Both built
+entries were rendered in a real `<Canvas>` (WebGL and WebGPU) with the Gainmap
+story's file. The Gainmap story keeps running on both Storybook builds, so the
+default (WebGPU) build covers the WebGPU loaders. The gainmap package stays
+external, so the root `dist/index.mjs` only changes its import specifier:
+515,156 → 515,163 bytes (125,882 → 125,884 gzip).
+
+**Files changed:** `src/core/Staging/useEnvironment/useEnvironment.tsx`,
+`src/utils/drei-platform.ts`, `src/utils/drei-platform-webgpu.ts`,
+`package.json`, `yarn.lock`
+
+#### `Line` disposes what it replaces, and keeps its material across `points` changes (#2897, #2771)
+
+The WebGPU `Line` never disposed its geometry or material and left them to the garbage collector.
+On three 0.185 and 0.186 the renderer holds rendered geometries and their uploaded attributes until
+`dispose()`, so every `points` change and every unmount leaked (#2897). The legacy `Line` disposed
+both in one effect keyed on both, so a `points` change, which builds a new geometry, also disposed
+the material that was still in use and forced a shader recompile on every update (#2771).
+
+Both now dispose each object in its own effect: a `points` change disposes only the replaced
+geometry, the material is disposed when it is replaced or on unmount, and the last geometry on
+unmount.
+
+**Files changed:** `src/legacy/Geometry/Line/Line.tsx`, `src/webgpu/Geometry/Line/Line.tsx`
 
 #### `Preload` now actually preloads on WebGPU (#2809)
 
@@ -298,6 +807,29 @@ although sizes hold one value per point.
 **Files changed:** `src/legacy/Geometry/Points/Points.tsx`
 
 ### Fixes
+
+#### Offscreen passes keep the caller's render target; finite and on-demand captures display (#2876, #2884)
+
+- `useDepthBuffer`, `ContactShadows`, `MeshTransmissionMaterial`, `AccumulativeShadows`,
+  `MeshReflectorMaterial`, `Caustics`, `MeshPortalMaterial` and `RenderTexture` (legacy and WebGPU
+  where both exist) no longer end their offscreen passes with `setRenderTarget(null)`. Inside a
+  `View`, `RenderTexture`, `Hud`, cube camera face or effect pass, the rest of the frame now goes
+  to the target, cube face and mip level that were bound, not the canvas. Scene and renderer state
+  they change is put back even when a pass throws.
+- `ContactShadows` keeps the visibility it had instead of forcing `visible = true` after each
+  capture, and on WebGPU no longer leaves the renderer's clear colour white.
+- `RenderTexture` and `RenderCubeTexture` with `frames={1}` (or any finite `frames`) or under
+  `frameloop="demand"` show their latest capture. They used to display the other buffer of a
+  ping-pong pair, so the only capture of `frames={1}` was never shown and demand mode showed the
+  capture one invalidation late. A finite `frames` no longer restarts when the component
+  re-renders. `RenderTexture` now renders into the texture it attaches (one target, no ping-pong);
+  its ref is that texture. `RenderCubeTexture`'s `fbo` is the buffer on display.
+
+Supersedes #2883, #2886, #2887, #2888, #2890, #2891 and #2892 by @gakialter.
+
+**Files changed:** `src/utils/renderState.ts` (new), the components above, the
+`MeshTransmissionMaterial` and WebGPU `BlurPass` docs, render-state stories for `RenderTexture`,
+`RenderCubeTexture` (new) and `Caustics` with `.storybook/renderStateProbe.tsx` (new)
 
 #### `PerspectiveCamera` / `OrthographicCamera`: `frames` survives re-renders; film-into-texture stories
 

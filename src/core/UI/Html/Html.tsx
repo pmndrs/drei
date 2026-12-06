@@ -86,12 +86,12 @@ function objectZIndex(el: Object3D, camera: Camera, zIndexRange: Array<number>) 
 
 const epsilon = (value: number) => (Math.abs(value) < 1e-10 ? 0 : value)
 
-function getCSSMatrix(matrix: Matrix4, multipliers: number[], prepend = '') {
+function getCSSMatrix(matrix: Matrix4, multipliers: number[], append = '') {
   let matrix3d = 'matrix3d('
   for (let i = 0; i !== 16; i++) {
     matrix3d += epsilon(multipliers[i] * matrix.elements[i]) + (i !== 15 ? ',' : ')')
   }
-  return prepend + matrix3d
+  return matrix3d + append
 }
 
 const getCameraCSSMatrix = ((multipliers: number[]) => {
@@ -195,7 +195,7 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
     }: HtmlProps,
     ref: React.Ref<HTMLDivElement>
   ) => {
-    const { renderer, camera, scene, size, raycaster, events, viewport } = useThree()
+    const { renderer, camera, scene, size, raycaster, events, viewport, invalidate } = useThree()
     const forceEven = useThree((state) => (state.internal as any).forceEven) as boolean | undefined
 
     // v10 r3f frustum is available
@@ -263,13 +263,23 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
       if (wrapperClass) el.className = wrapperClass
     }, [wrapperClass, el])
 
-    // Dedicated cleanup effect for final component unmount
-    // This ensures React root is properly unmounted even if other effects don't clean up
+    // React DOM cannot unmount a root during another root's commit. Defer the
+    // teardown, but cancel it when StrictMode replays this effect so the same
+    // container never has two live roots.
+    const pendingUnmount = React.useRef<ReturnType<typeof setTimeout> | null>(null)
     React.useLayoutEffect(() => {
+      if (pendingUnmount.current !== null) {
+        clearTimeout(pendingUnmount.current)
+        pendingUnmount.current = null
+      }
       return () => {
-        if (root.current) {
-          root.current.unmount()
-          root.current = null
+        const currentRoot = root.current
+        if (currentRoot) {
+          pendingUnmount.current = setTimeout(() => {
+            currentRoot.unmount()
+            if (root.current === currentRoot) root.current = null
+            pendingUnmount.current = null
+          }, 0)
         }
       }
     }, [])
@@ -285,6 +295,7 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
           width,
           height,
           transformStyle: 'preserve-3d',
+          transformOrigin: '0 0',
           pointerEvents: 'none',
         }
       } else {
@@ -303,7 +314,7 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
     }, [style, center, fullscreen, size, transform, forceEven])
 
     const transformInnerStyles: React.CSSProperties = React.useMemo(
-      () => ({ position: 'absolute', pointerEvents }),
+      () => ({ position: 'absolute', transformOrigin: '0 0', pointerEvents }),
       [pointerEvents]
     )
 
@@ -324,6 +335,24 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
     }, [transform, styles, transformInnerStyles, ref, className, style, children])
 
     const visible = React.useRef(true)
+
+    const prevOcclude = React.useRef(occlude)
+    React.useEffect(() => {
+      // The frame loop below only recomputes occlusion when the camera or the
+      // object moves. When the occlude prop itself changes (toggled on/off or
+      // new targets) nothing moves, so force one recompute on the next frame.
+      // Shallow-compare so an inline array doesn't retrigger on every render.
+      const prev = prevOcclude.current
+      const changed =
+        Array.isArray(occlude) && Array.isArray(prev)
+          ? occlude.length !== prev.length || occlude.some((item, index) => item !== prev[index])
+          : occlude !== prev
+      prevOcclude.current = occlude
+      if (changed) {
+        oldZoom.current = Infinity
+        invalidate()
+      }
+    })
 
     useFrame(() => {
       if (group.current) {
@@ -371,12 +400,10 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
           el.style.zIndex = `${objectZIndex(group.current, camera, zRange)}`
 
           if (transform) {
-            let widthHalf = forceEven ? roundEven(size.width / 2) : size.width / 2
-            let heightHalf = forceEven ? roundEven(size.height / 2) : size.height / 2
-            if (pixelPerfect) {
-              widthHalf = roundToPixelRatio(widthHalf)
-              heightHalf = roundToPixelRatio(heightHalf)
-            }
+            const elWidth = forceEven ? roundEven(size.width) : size.width
+            const elHeight = forceEven ? roundEven(size.height) : size.height
+            const widthHalf = elWidth / 2
+            const heightHalf = elHeight / 2
             const fov = camera.projectionMatrix.elements[5] * heightHalf
             const { isOrthographicCamera, top, left, bottom, right } = camera as OrthographicCamera
             const cameraMatrix = getCameraCSSMatrix(camera.matrixWorldInverse)
@@ -389,13 +416,11 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
               matrix.elements[3] = matrix.elements[7] = matrix.elements[11] = 0
               matrix.elements[15] = 1
             }
-            const elWidth = forceEven ? roundEven(size.width) : size.width
-            const elHeight = forceEven ? roundEven(size.height) : size.height
             el.style.width = elWidth + 'px'
             el.style.height = elHeight + 'px'
             el.style.perspective = isOrthographicCamera ? '' : `${fov}px`
             if (transformOuterRef.current && transformInnerRef.current) {
-              transformOuterRef.current.style.transform = `${cameraTransform}${cameraMatrix}translate(${widthHalf}px,${heightHalf}px)`
+              transformOuterRef.current.style.transform = `translate(${widthHalf}px,${heightHalf}px)${cameraTransform}${cameraMatrix}`
               transformInnerRef.current.style.transform = getObjectCSSMatrix(matrix, 1 / ((distanceFactor || 10) / 400))
             }
           } else {

@@ -13,6 +13,7 @@ import { shaderMaterial } from '@legacy/Materials/shaderMaterial'
 import { FullScreenQuad } from 'three/examples/jsm/postprocessing/Pass.js'
 import { version } from '@utils/constants'
 import { ForwardRefComponent } from '@utils/ts-utils'
+import { withRenderTarget } from '@utils/renderState'
 
 const PortalMaterialImpl = /* @__PURE__ */ shaderMaterial(
   {
@@ -158,22 +159,22 @@ export const MeshPortalMaterial: ForwardRefComponent<PortalProps, ThreeElements[
           orthoCam.position.set(0, 0, 1)
           orthoCam.lookAt(0, 0, 0)
 
-          renderer.setRenderTarget(maskRenderTarget)
-          renderer.render(tempMesh, orthoCam)
-          const sg = makeSDFGenerator(resolution, resolution, renderer)
-          const sdf = sg(maskRenderTarget.texture)
-          const readSdf = new Float32Array(resolution * resolution)
-          renderer.readRenderTargetPixels(sdf, 0, 0, resolution, resolution, readSdf)
-          // Get smallest value in sdf
-          let min = Infinity
-          for (let i = 0; i < readSdf.length; i++) {
-            if (readSdf[i] < min) min = readSdf[i]
-          }
-          min = -min
-          ref.current.size = min
-          ref.current.sdf = sdf.texture
-
-          renderer.setRenderTarget(null)
+          withRenderTarget(renderer, () => {
+            renderer.setRenderTarget(maskRenderTarget)
+            renderer.render(tempMesh, orthoCam)
+            const sg = makeSDFGenerator(resolution, resolution, renderer)
+            const sdf = sg(maskRenderTarget.texture)
+            const readSdf = new Float32Array(resolution * resolution)
+            renderer.readRenderTargetPixels(sdf, 0, 0, resolution, resolution, readSdf)
+            // Get smallest value in sdf
+            let min = Infinity
+            for (let i = 0; i < readSdf.length; i++) {
+              if (readSdf[i] < min) min = readSdf[i]
+            }
+            min = -min
+            ref.current.size = min
+            ref.current.sdf = sdf.texture
+          })
         }
       }, [resolution, blur])
 
@@ -304,11 +305,14 @@ function ManagePortalScene({
             // If blend is ongoing (> 0 and < 1) then we need to render both the root scene
             // and the portal scene, both will then be mixed in the quad from above
             blend.value = material.current.blend
-            state.renderer.setRenderTarget(buffer1)
-            state.renderer.render(scene, state.camera)
-            state.renderer.setRenderTarget(buffer2)
-            state.renderer.render(rootScene, state.camera)
-            state.renderer.setRenderTarget(null)
+            withRenderTarget(state.renderer, () => {
+              state.renderer.setRenderTarget(buffer1)
+              state.renderer.render(scene, state.camera)
+              state.renderer.setRenderTarget(buffer2)
+              state.renderer.render(rootScene, state.camera)
+            })
+            // The mix goes wherever the frame was going (the canvas at top level, not always), as
+            // the blend === 1 branch below renders into the current target too.
             quad.render(state.renderer)
           } else if (material.current?.blend === 1) {
             // However if blend is 1 we only need to render the portal scene
@@ -537,6 +541,7 @@ const makeSDFGenerator = (clientWidth, clientHeight, renderer) => {
     renderer.setRenderTarget(ft)
     ;(compositeRender.material as THREE.ShaderMaterial).uniforms.tex.value = image
     compositeRender.render(renderer)
+    // Left as is: the only caller, the SDF layout effect, restores its binding with withRenderTarget.
     renderer.setRenderTarget(null)
     return ft
   }

@@ -24,10 +24,18 @@ export { FakeCloudMaterial as CloudMaterial } from '../webgpu/Materials/FakeClou
 
 //* Effects & Helpers --------------------------------
 export { Outlines } from '../webgpu/Effects/Outlines'
+export type { OutlinesProps } from '../webgpu/Effects/Outlines'
 
 //* Platform-specific Three.js classes --------------------------------
 export { RenderTarget } from 'three/webgpu'
 export { CubeRenderTarget } from 'three/webgpu'
+
+//* Loaders --------------------------------
+// Gainmap decoding renders on the GPU and reads the result back, so each renderer needs its own loader
+export { GainMapLoader, HDRJPGLoader } from '@monogrid/gainmap-js/webgpu'
+
+//* Helpers --------------------------------
+export { useDepthBuffer } from '../webgpu/Helpers/useDepthBuffer'
 
 //* Portal --------------------------------
 export { RenderTexture } from '../core/Portal/RenderTexture'

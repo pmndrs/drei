@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { MathUtils, Quaternion, Vector3 } from 'three/webgpu'
+import { MathUtils, Vector3 } from 'three/webgpu'
 import * as THREE from 'three/webgpu'
 import { attribute } from 'three/tsl'
 import { Meta, StoryObj } from '@storybook/react-vite'
@@ -10,8 +10,7 @@ import { Setup } from '@sb/Setup'
 import { Point, Points } from './Points'
 import { PointMaterial } from '@webgpu/Materials/PointMaterial'
 
-import * as buffer from 'maath/buffer'
-import * as misc from 'maath/misc'
+import { lerp, quat, remap, vec3, type Quat, type Vec3 } from 'math'
 
 export default {
   title: 'Geometry/Points (WebGPU)',
@@ -31,8 +30,25 @@ export default {
 
 type Story = StoryObj<typeof Points>
 
-const rotationAxis = new Vector3(0, 1, 0).normalize()
-const q = new Quaternion()
+const rotationAxis: Vec3 = [0, 1, 0]
+const q = quat.create()
+const v = vec3.create()
+
+// Rotates every xyz triplet of `buffer` by `q`, in place
+function rotateBuffer(buffer: Float32Array, q: Quat) {
+  for (let i = 0; i < buffer.length; i += 3) {
+    vec3.set(v, buffer[i], buffer[i + 1], buffer[i + 2])
+    vec3.transformQuat(v, v, q)
+    buffer[i] = v[0]
+    buffer[i + 1] = v[1]
+    buffer[i + 2] = v[2]
+  }
+}
+
+// Writes the element-wise lerp of `a` and `b` into `out`
+function lerpBuffer(a: Float32Array, b: Float32Array, out: Float32Array, t: number) {
+  for (let i = 0; i < out.length; i++) out[i] = lerp(a[i], b[i], t)
+}
 
 // @ts-ignore
 const makeBuffer = (...args) => Float32Array.from(...args)
@@ -63,10 +79,10 @@ function BasicPointsBufferScene(props: React.ComponentProps<typeof Points>) {
   const material = useSizedMaterial()
 
   useFrame(({ elapsed }) => {
-    const t = misc.remap(Math.sin(elapsed), [-1, 1], [0, 1])
-    buffer.rotate(color, { q: q.setFromAxisAngle(rotationAxis, t * 0.01) })
-    buffer.lerp(positionA, positionB, positionFinal, t)
-    buffer.rotate(positionB, { q: q.setFromAxisAngle(rotationAxis, t * t * 0.1) })
+    const t = remap(Math.sin(elapsed), -1, 1, 0, 1)
+    rotateBuffer(color, quat.setAxisAngle(q, rotationAxis, t * 0.01))
+    lerpBuffer(positionA, positionB, positionFinal, t)
+    rotateBuffer(positionB, quat.setAxisAngle(q, rotationAxis, t * t * 0.1))
   })
 
   return <Points {...props} positions={positionFinal} colors={color} sizes={size} material={material} />

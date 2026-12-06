@@ -4,7 +4,7 @@
 // TSL Conversion: drei webgpu migration
 
 import * as THREE from 'three/webgpu'
-import { MeshBasicNodeMaterial } from 'three/webgpu'
+import { MeshBasicNodeMaterial, type Node } from 'three/webgpu'
 import {
   Fn,
   uniform,
@@ -12,6 +12,7 @@ import {
   positionLocal,
   normalLocal,
   modelViewMatrix,
+  modelViewProjection,
   cameraProjectionMatrix,
   normalize,
   select,
@@ -28,7 +29,7 @@ import { withUniforms } from '@utils/withUniforms'
 export type OutlinesProps = Omit<ThreeElements['group'], 'ref'> & {
   /** Outline color, default: black */
   color?: ReactThreeFiber.Color
-  /** Line thickness is independent of zoom, default: false */
+  /** Thickness is in pixels, independent of zoom; otherwise it is in world units. Default: false */
   screenspace?: boolean
   /** Outline opacity, default: 1 */
   opacity?: number
@@ -77,36 +78,19 @@ class OutlinesMaterial extends withUniforms(MeshBasicNodeMaterial, {
   private _buildOutlineShader() {
     const { screenspace, thickness, size } = this.uniforms
 
-    //* Position Node - Vertex expansion along normals --
-    // This creates the outline effect by pushing vertices outward
-    this.positionNode = Fn(() => {
-      const position = positionLocal.toVar()
-      const normal = normalLocal.toVar()
+    //* World-space mode: push vertices out along the normal, in local units --
+    // positionLocal and normalLocal already carry skinning, morphs and the instance matrix here.
+    this.positionNode = select(screenspace, positionLocal, positionLocal.add(normalLocal.mul(thickness)))
 
-      // Check if screenspace mode
-
-      //* Screenspace mode --
-      // Thickness is constant in screen pixels regardless of distance
-      // Simply offset position along normal in local space
-      const screenspacePos = position.add(normal.mul(thickness))
-
-      //* World-space mode --
-      // Thickness varies with distance - we need to compute in clip space
-      // First get the clip-space position and normal
-      const clipPos = cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(position, 1.0)))
-      const clipNormal = cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(normal, 0.0)))
-
-      // Normalize the clip-space normal in XY and scale by thickness
-      // The offset is proportional to clipPosition.w to maintain consistent screen-space size
-      const offset = normalize(clipNormal.xy).mul(thickness).div(size).mul(clipPos.w).mul(2.0)
-
-      // For world-space mode, we need to compute the offset in local space
-      // by working backwards from the desired clip-space offset
-      // This is an approximation that works well for most cases
-      const worldOffset = normal.mul(thickness)
-
-      // Select based on mode
-      return select(screenspace, screenspacePos, position.add(worldOffset))
+    //* Screenspace mode: offset in clip space, so the thickness is in drawing-buffer pixels --
+    // Same maths as the GLSL version: the clip-space normal's direction, scaled to `thickness`
+    // pixels and multiplied by w so the perspective divide leaves it constant at any distance.
+    this.vertexNode = Fn(() => {
+      // @types/three types modelViewProjection as a bare Node; it is the vec4 clip position
+      const clipPosition = (modelViewProjection as unknown as Node<'vec4'>).toVar()
+      const clipNormal = cameraProjectionMatrix.mul(modelViewMatrix.mul(vec4(normalLocal, 0.0)))
+      const offset = normalize(clipNormal.xy).mul(thickness).div(size).mul(clipPosition.w).mul(2.0)
+      return select(screenspace, vec4(clipPosition.xy.add(offset), clipPosition.zw), clipPosition)
     })()
 
     //* Output Node - Flat colour from three's own color/opacity --
@@ -149,15 +133,16 @@ export function Outlines({
     const parent = group.parent as THREE.Mesh & THREE.SkinnedMesh & THREE.InstancedMesh
     if (parent && parent.geometry) {
       if (oldAngle.current !== angle || oldGeometry.current !== parent.geometry) {
-        oldAngle.current = angle
-        oldGeometry.current = parent.geometry
-
-        // Remove old mesh
+        // Remove old mesh. Its geometry is a creased copy unless it is the parent geometry it was
+        // built from, and only a copy is ours to dispose.
         let mesh = group.children?.[0] as any
         if (mesh) {
-          if (angle) mesh.geometry.dispose()
+          if (mesh.geometry !== oldGeometry.current) mesh.geometry.dispose()
           group.remove(mesh)
         }
+
+        oldAngle.current = angle
+        oldGeometry.current = parent.geometry
 
         // Create appropriate mesh type based on parent
         if (parent.skeleton) {
@@ -222,13 +207,14 @@ export function Outlines({
 
   // Cleanup on unmount
   React.useEffect(() => {
+    // React clears the ref before this cleanup runs, so keep the group from setup
+    const group = ref.current
     return () => {
-      const group = ref.current
       if (!group) return
 
       const mesh = group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.Material>
       if (mesh) {
-        if (angle) mesh.geometry.dispose()
+        if (mesh.geometry !== oldGeometry.current) mesh.geometry.dispose()
         group.remove(mesh)
       }
     }

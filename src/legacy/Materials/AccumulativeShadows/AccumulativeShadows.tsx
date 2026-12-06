@@ -4,6 +4,7 @@ import { extend, ReactThreeFiber, ThreeElements, useFrame, useThree } from '@rea
 import { shaderMaterial } from '@legacy/Materials/shaderMaterial'
 import { DiscardMaterial } from '@legacy/Materials/DiscardMaterial'
 import { ForwardRefComponent } from '@utils/ts-utils'
+import { saveClearState, withRenderTarget } from '@utils/renderState'
 import { version } from '@utils/constants'
 
 function isLight(object: any): object is THREE.Light {
@@ -179,18 +180,20 @@ export const AccumulativeShadows: ForwardRefComponent<AccumulativeShadowsProps, 
 
             // Switch accumulative lights on
             gLights.current.visible = true
-            // Collect scene lights and meshes
-            plm.prepare()
+            try {
+              // Collect scene lights and meshes
+              plm.prepare()
 
-            // Update the lightmap and the accumulative lights
-            for (let i = 0; i < frames; i++) {
-              api.lights.forEach((light) => light.update())
-              plm.update(camera, api.blend)
+              // Update the lightmap and the accumulative lights
+              for (let i = 0; i < frames; i++) {
+                api.lights.forEach((light) => light.update())
+                plm.update(camera, api.blend)
+              }
+            } finally {
+              // Switch lights off, restore lights and meshes, even if a pass throws
+              gLights.current.visible = false
+              plm.finish()
             }
-            // Switch lights off
-            gLights.current.visible = false
-            // Restore lights and meshes
-            plm.finish()
           },
         }),
         [plm, camera, scene, temporal, frames, blend, opacity, alphaTest]
@@ -351,7 +354,6 @@ class ProgressiveLightMap {
   previousShadowMap: { value: THREE.Texture }
   averagingWindow: { value: number }
   clearColor: THREE.Color
-  clearAlpha: number
   lights: { object: THREE.Light; intensity: number }[]
   meshes: { object: THREE.Mesh; material: THREE.Material | THREE.Material[] }[]
 
@@ -364,7 +366,6 @@ class ProgressiveLightMap {
     this.meshes = []
     this.object = null
     this.clearColor = new THREE.Color()
-    this.clearAlpha = 0
 
     // Create the Progressive LightMap Texture
     const textureParams = {
@@ -405,15 +406,18 @@ class ProgressiveLightMap {
   }
 
   clear() {
-    this.renderer.getClearColor(this.clearColor)
-    this.clearAlpha = this.renderer.getClearAlpha()
-    this.renderer.setClearColor('black', 1)
-    this.renderer.setRenderTarget(this.progressiveLightMap1)
-    this.renderer.clear()
-    this.renderer.setRenderTarget(this.progressiveLightMap2)
-    this.renderer.clear()
-    this.renderer.setRenderTarget(null)
-    this.renderer.setClearColor(this.clearColor, this.clearAlpha)
+    const restoreClear = saveClearState(this.renderer, this.clearColor)
+    try {
+      this.renderer.setClearColor('black', 1)
+      withRenderTarget(this.renderer, () => {
+        this.renderer.setRenderTarget(this.progressiveLightMap1)
+        this.renderer.clear()
+        this.renderer.setRenderTarget(this.progressiveLightMap2)
+        this.renderer.clear()
+      })
+    } finally {
+      restoreClear()
+    }
 
     this.lights = []
     this.meshes = []
@@ -451,11 +455,15 @@ class ProgressiveLightMap {
     // Render the object's surface maps
     const oldBg = this.scene.background
     this.scene.background = null
-    this.renderer.setRenderTarget(activeMap)
     this.previousShadowMap.value = inactiveMap.texture
     this.buffer1Active = !this.buffer1Active
-    this.renderer.render(this.scene, camera)
-    this.renderer.setRenderTarget(null)
-    this.scene.background = oldBg
+    try {
+      withRenderTarget(this.renderer, () => {
+        this.renderer.setRenderTarget(activeMap)
+        this.renderer.render(this.scene, camera)
+      })
+    } finally {
+      this.scene.background = oldBg
+    }
   }
 }

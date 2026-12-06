@@ -31,7 +31,6 @@ const turnRate = 2 * Math.PI // turn rate in angles per second
 const dummy = /* @__PURE__ */ new Object3D()
 const matrix = /* @__PURE__ */ new Matrix4()
 const [q1, q2] = [/* @__PURE__ */ new Quaternion(), /* @__PURE__ */ new Quaternion()]
-const target = /* @__PURE__ */ new Vector3()
 const targetPosition = /* @__PURE__ */ new Vector3()
 
 type ControlsProto = { update(delta?: number): void; target: Vector3 }
@@ -56,12 +55,13 @@ export type GizmoHelperProps = ThreeElements['group'] & {
   onTarget?: () => Vector3 // return the target to rotate around
 }
 
-const isOrbitControls = (controls: ControlsProto): controls is OrbitControlsType => {
-  return 'minPolarAngle' in (controls as OrbitControlsType)
+// state.controls is null until a controls component sets makeDefault
+const isOrbitControls = (controls: ControlsProto | null): controls is OrbitControlsType => {
+  return !!controls && 'minPolarAngle' in (controls as OrbitControlsType)
 }
 
-const isCameraControls = (controls: CameraControlsType | ControlsProto): controls is CameraControlsType => {
-  return 'getTarget' in (controls as CameraControlsType)
+const isCameraControls = (controls: CameraControlsType | ControlsProto | null): controls is CameraControlsType => {
+  return !!controls && 'getTarget' in (controls as CameraControlsType)
 }
 
 /**
@@ -110,13 +110,15 @@ export const GizmoHelper = ({
           onTarget?.() ||
           (isCameraControls(defaultControls) ? defaultControls.getTarget(focusPoint.current) : defaultControls?.target)
       }
-      radius.current = mainCamera.position.distanceTo(target)
+      // Orbit the focus point (controls target or onTarget), not the world origin (#2374)
+      radius.current = mainCamera.position.distanceTo(focusPoint.current)
 
       // Rotate from current camera orientation
       q1.copy(mainCamera.quaternion)
 
-      // To new current camera orientation
-      targetPosition.copy(direction).multiplyScalar(radius.current).add(target)
+      // To new current camera orientation. dummy sits at the origin, so it looks along the
+      // direction itself; applyTweenRotation adds the focus point back when placing the camera.
+      targetPosition.copy(direction).multiplyScalar(radius.current)
 
       dummy.lookAt(targetPosition)
 

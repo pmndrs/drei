@@ -2,7 +2,7 @@ import * as React from 'react'
 import { useLayoutEffect } from 'react'
 import { GLTFLoader, GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { DRACOLoader } from 'three/examples/jsm/loaders/DRACOLoader.js'
-import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js'
+import type { MeshoptDecoder as MeshoptDecoderType } from 'three/addons/libs/meshopt_decoder.module.js'
 import { KTX2Loader } from 'three/examples/jsm/loaders/KTX2Loader.js'
 
 import { ObjectMap, useLoader } from '@react-three/fiber'
@@ -13,6 +13,31 @@ import { KTX2LoaderService } from '@utils/KTX2LoaderService'
 let dracoLoader: DRACOLoader | null = null
 let decoderPath: string = 'https://www.gstatic.com/draco/versioned/decoders/1.5.5/'
 let legacyApiWarned = false
+let meshoptDecoder: Promise<typeof MeshoptDecoderType> | null = null
+
+// three's MeshoptDecoder (~29 kB, and it compiles its WASM on import) is only needed for files
+// with meshopt-compressed buffers, so it is imported on first use rather than with drei (#2684).
+const loadMeshoptDecoder = () =>
+  (meshoptDecoder ??= import('three/addons/libs/meshopt_decoder.module.js').then(
+    async ({ MeshoptDecoder }) => {
+      await MeshoptDecoder.ready
+      return MeshoptDecoder
+    },
+    (error) => {
+      meshoptDecoder = null // let the next file retry a failed chunk load
+      throw error
+    }
+  ))
+
+// Stands in for MeshoptDecoder so the loader can still be configured synchronously. GLTFLoader
+// reads `supported` up front and decodes through decodeGltfBufferAsync, which loads the decoder.
+const lazyMeshoptDecoder: Pick<typeof MeshoptDecoderType, 'supported' | 'ready' | 'decodeGltfBufferAsync'> = {
+  supported: typeof WebAssembly === 'object',
+  get ready() {
+    return loadMeshoptDecoder().then(() => undefined)
+  },
+  decodeGltfBufferAsync: (...args) => loadMeshoptDecoder().then((decoder) => decoder.decodeGltfBufferAsync(...args)),
+}
 
 type Path = string | string[]
 type UseDraco = boolean | string
@@ -69,9 +94,7 @@ function extensions(
       loader.setDRACOLoader(dracoLoader)
     }
     if (useMeshopt) {
-      // MeshoptDecoder may be a function or an object depending on build
-      const decoder = typeof MeshoptDecoder === 'function' ? (MeshoptDecoder as () => unknown)() : MeshoptDecoder
-      loader.setMeshoptDecoder(decoder as typeof MeshoptDecoder)
+      loader.setMeshoptDecoder(lazyMeshoptDecoder as typeof MeshoptDecoderType)
     }
     if (useKTX2) {
       const ktx2Loader = KTX2LoaderService.getLoader()

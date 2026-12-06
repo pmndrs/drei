@@ -106,3 +106,42 @@ export const SpriteAnimatorSt4: Story = {
   render: (args) => <SpriteAnimatorScene4 {...args} />,
   name: 'Image & JSON',
 }
+
+//
+
+/** A plain 4 x 2 sprite sheet with no JSON: a numbered disc per frame. */
+function makeNumberedSheet() {
+  const frame = 128
+  const canvas = document.createElement('canvas')
+  canvas.width = frame * 4
+  canvas.height = frame * 2
+  const ctx = canvas.getContext('2d')!
+  ctx.textAlign = 'center'
+  ctx.textBaseline = 'middle'
+  ctx.font = `bold ${frame / 2}px sans-serif`
+  for (let i = 0; i < 8; i++) {
+    const x = (i % 4) * frame + frame / 2
+    const y = Math.floor(i / 4) * frame + frame / 2
+    ctx.fillStyle = `hsl(${i * 45}, 80%, 55%)`
+    ctx.beginPath()
+    ctx.arc(x, y, frame * 0.45, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.fillStyle = 'white'
+    ctx.fillText(String(i + 1), x, y)
+  }
+  return canvas.toDataURL('image/png')
+}
+
+function SpriteAnimatorScene5(props: React.ComponentProps<typeof SpriteAnimator>) {
+  const sheet = React.useMemo(makeNumberedSheet, [])
+  return <SpriteAnimator {...props} textureImageURL={sheet} numberOfFrames={8} />
+}
+
+export const SpriteAnimatorSt5: Story = {
+  args: {
+    fps: 4,
+    scale: 2,
+  },
+  render: (args) => <SpriteAnimatorScene5 {...args} />,
+  name: 'Image only',
+}

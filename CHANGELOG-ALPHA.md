@@ -315,6 +315,15 @@ pointer still renders nothing.
 **Files changed:** `src/core/Controls/TrackballControls/TrackballControls.tsx`,
 `test/browser/TrackballControls.test.tsx` (new)
 
+#### `Backdrop` props are typed with `BackdropProps` (#2751)
+
+`Backdrop` exported `BackdropProps` but did not use it, so TypeScript inferred its props from the
+destructuring: `children` was required, and `receiveShadow` and the group props (`position`,
+`scale`, ...) were `any`. `<Backdrop />` without children failed to typecheck, and a wrong
+`position` passed. Type-only; the emitted JavaScript is unchanged.
+
+**Files changed:** `src/core/Staging/Backdrop/Backdrop.tsx`
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

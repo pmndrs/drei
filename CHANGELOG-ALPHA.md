@@ -126,6 +126,38 @@ aliases `#three-addons` to the WebGL file whichever renderer is selected.
 `docs/abstractions/image.mdx`, `examples/package.json`, `examples/yarn.lock`,
 `examples/src/demos/core/controls/FaceControls.tsx`
 
+#### `Bounds` frames perspective cameras closer (#2900)
+
+`Bounds` computed the perspective fit distance with `Math.atan` where the framing formula needs
+`Math.tan`, so `fit` and `reset()` stopped the camera further away than `margin` asks for. It now
+uses `tan`: with the same `margin` the camera ends closer and the object fills more of the view, by
+a factor that grows with the field of view:
+
+| fov | old distance, relative to the new one | camera now closer by |
+| --- | ------------------------------------- | -------------------- |
+| 35  | 1.06 ×                                | 6%                   |
+| 50  | 1.13 ×                                | 12%                  |
+| 75  | 1.32 ×                                | 24%                  |
+| 90  | 1.50 ×                                | 33%                  |
+
+With r3f v10's default camera (fov 50) that is 12%; at fov 75, r3f v9's default, 24%. The same
+distance feeds `clip()` (camera `near`/`far`, `controls.maxDistance`) and `getSize().distance`, so
+those shrink by the same factor. Orthographic cameras are unchanged. To keep the old framing,
+multiply `margin` by the factor in the second column for your fov.
+
+**Files changed:** `src/core/Staging/Bounds/Bounds.tsx`, `test/browser/Bounds.test.tsx` (new)
+
+#### `Select` calls `onChange` on every selection change (#2726, #2170)
+
+`onChange` is documented as the callback for selection changes, but it only fired while a box
+selection was being dragged, so click selections, shift-click toggles and deselecting by clicking
+empty space never reached it. It now fires on every change, including once on mount with `[]`.
+During a box drag it fires as before. `onChangePointerUp` is unchanged: it still fires whenever the
+selection changes with the pointer up, and once when a box drag ends. Code that used both callbacks
+for a click selection now gets the same array from each.
+
+**Files changed:** `src/core/UI/Select/Select.tsx`, `test/browser/Select.test.tsx` (new)
+
 ### Internal
 
 #### Chromatic captures stories instead of timing out
@@ -256,6 +288,36 @@ directly (MeshDistortMaterial and MeshWobbleMaterial `Ref`, SpotLight `Shadows`)
 **Files changed:** stories for AccumulativeShadows, ContactShadows, MeshDistortMaterial,
 MeshWobbleMaterial, ShadowAlpha, SpotLight and Stars in `src/legacy/`
 
+#### `Bounds` has a story (#2752)
+
+`Staging/Bounds` frames two meshes with `<Bounds fit clip observe>` and exposes `fit`, `clip`,
+`observe` and `margin` as controls. It renders under the build's renderer.
+
+**Files changed:** `src/core/Staging/Bounds/Bounds.stories.tsx` (new), `component-status.json`,
+`component-status.generated.ts`
+
+#### The WebGL `GradientTexture` has a story (#2749)
+
+Only the WebGPU `GradientTexture` had stories. `Textures/GradientTexture` now shows the legacy one,
+linear and radial, with `stops`, `colors`, `type`, `size`, `width` and `innerCircleRadius` as
+controls. It is tagged `legacyOnly` and pinned to the WebGL renderer.
+
+**Files changed:** `src/legacy/Textures/GradientTexture/GradientTexture.stories.tsx` (new),
+`component-status.json`, `component-status.generated.ts`
+
+#### Dead links in the docs (#2882)
+
+Four doc links pointed nowhere: in-page anchors on pages with no such heading (`useTrail` to
+`Trail`, `useSurfaceSampler` to `Sampler`) and repository paths written as if relative to the
+repository root (`CONTRIBUTING`, the `useGLTF` source line with the draco decoder version). They now
+use full URLs, and the repository links follow v11's layout (`devDocs/CONTRIBUTING.md`,
+`src/core/Loaders/useGLTF/useGLTF.tsx`). The `pmnd.rs/discord` link in `CONTRIBUTING`, which
+returns 404, now points to `discord.gg/poimandres`. The other links #2882 fixed are no longer in
+the v11 docs.
+
+**Files changed:** `docs/misc/trail-use-trail.mdx`, `docs/misc/use-surface-sampler.mdx`,
+`docs/getting-started/introduction.mdx`, `docs/loaders/gltf-use-gltf.mdx`, `devDocs/CONTRIBUTING.md`
+
 ### Features
 
 #### Three.js Inspector for R3F v10
@@ -271,7 +333,114 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 **Files changed:** `src/webgpu/Performance/Inspector`, `src/webgpu/index.ts`,
 `scripts/generate-native-exports.ts`, `examples/src/demos/componentRegistry.tsx`
 
+#### `MeshTransmissionMaterial` takes a `stencilBuffer` prop (#2748)
+
+The buffers `MeshTransmissionMaterial` renders the scene into had no stencil attachment, so stencil
+masks (`useMask`) hid geometry in the main render but not in what the material refracts. The new
+`stencilBuffer` prop, on both implementations (legacy and WebGPU), gives both buffers one. It is
+read on mount, defaults to `false`, and changes nothing else: buffer sizes are as before. The canvas
+needs a stencil buffer as well (`gl={{ stencil: true }}`).
+
+**Files changed:** `src/legacy/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`,
+`src/legacy/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.docs.mdx`,
+`src/webgpu/Materials/MeshTransmissionMaterial/MeshTransmissionMaterial.tsx`,
+`test/browser/MeshTransmissionMaterial.test.tsx` (new), `vite.config.mts`
+
 ### Bug Fixes
+
+#### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)
+
+`ScrollControls` measured its scroll length once, when it attached the scroll listener. If
+something under the `Canvas` suspended, the canvas was hidden with `display: none` at that moment:
+the length read 0, the threshold went negative and the scene scrolled the opposite way. The
+length is now measured on every scroll.
+
+**Files changed:** `src/core/Controls/ScrollControls/ScrollControls.tsx`,
+`test/browser/ScrollControls.test.tsx` (new)
+
+#### `ContactShadows` blurs correctly away from the origin (#2758)
+
+The blur passes rendered a plane fixed at the world origin through the shadow camera, which moves
+with the component. Placed anywhere but the origin, the shadow was blurred off-centre and
+cropped, or lost entirely once the camera no longer saw the plane. Both implementations, legacy
+and WebGPU, now blur through a camera of their own that stays on the blur plane. Shadows at the
+origin are unchanged.
+
+**Files changed:** `src/legacy/Materials/ContactShadows/ContactShadows.tsx`,
+`src/webgpu/Staging/ContactShadows/ContactShadows.tsx`, `test/browser/ContactShadows.test.tsx` (new)
+
+#### `Html` recomputes occlusion when `occlude` changes (#2757, #2702)
+
+`Html` only recomputed occlusion when the camera or the object moved, so toggling `occlude` or
+passing new occluders changed nothing (visibility, `onOcclude`, z-index range) until something
+moved. A change of the prop now forces one recompute on the next frame and invalidates, so it also
+applies under `frameloop="demand"`. `occlude` arrays are compared item by item, so an inline
+`occlude={[ref]}` does not schedule a frame on every render.
+
+**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`
+
+#### `TrackballControls` works under `frameloop="demand"` (#2756, #2745)
+
+three's `TrackballControls` applies input only in `update()`, which drei runs in `useFrame`, and
+dispatches `change` only from `update()`. Under `frameloop="demand"` nothing scheduled the first
+frame, so dragging and zooming did nothing. The controls now invalidate on `start` and on pointer
+moves during a drag; damping keeps the loop going through `change` until it settles, and an idle
+pointer still renders nothing.
+
+**Files changed:** `src/core/Controls/TrackballControls/TrackballControls.tsx`,
+`test/browser/TrackballControls.test.tsx` (new)
+
+#### `Backdrop` props are typed with `BackdropProps` (#2751)
+
+`Backdrop` exported `BackdropProps` but did not use it, so TypeScript inferred its props from the
+destructuring: `children` was required, and `receiveShadow` and the group props (`position`,
+`scale`, ...) were `any`. `<Backdrop />` without children failed to typecheck, and a wrong
+`position` passed. Type-only; the emitted JavaScript is unchanged.
+
+**Files changed:** `src/core/Staging/Backdrop/Backdrop.tsx`
+
+#### `useTexture` passes keyed textures to `onLoad` (#2696)
+
+With a record input (`useTexture({ map: ..., normalMap: ... }, onLoad)`), `onLoad` received the
+textures as an array in the record's order, though it is typed, and the hook returns, the record
+keyed by name. `onLoad` now receives the same keyed object the hook returns. Array and string
+inputs are unchanged.
+
+**Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx` (new)
+
+#### `GradientTexture` redraws when any gradient input changes (#2750)
+
+The gradient canvas was memoized on `stops` alone, so changing `colors`, `size`, `width`, `type`
+or the circle radii kept the old texture until `stops` changed identity. Both implementations,
+legacy and WebGPU, now redraw when any of them changes. As with `stops` already, an inline
+`colors={[...]}` array creates a new texture on every render; keep it stable (a constant or
+`useMemo`) if the component re-renders often.
+
+**Files changed:** `src/legacy/Textures/GradientTexture/GradientTexture.tsx`,
+`src/webgpu/Textures/GradientTexture/GradientTexture.tsx`, `test/browser/GradientTexture.test.tsx` (new)
+
+#### `Outlines` disposes its creased geometry on unmount (#2912)
+
+The unmount cleanup read the outline group from its ref, which React has already cleared by then, so
+the creased copy of the parent's geometry leaked once per unmount (`renderer.info.memory.geometries`
+grew by one each time an outline was toggled off). Whether the outline held a copy was also decided
+from the current `angle`: switching `angle` to `0` leaked the copy, and switching from `0` to a
+crease angle disposed the parent mesh's own geometry. Both implementations, the GLSL one in
+`/experimental` and the WebGPU one, now keep the group from setup and dispose the outline geometry
+only when it is a copy.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`,
+`src/webgpu/Effects/Outlines/Outlines.tsx`, `test/browser/Outlines.test.tsx`
+
+#### `useTexture` returns the same record while its textures are unchanged (#2849, #2768)
+
+The record form was mapped in a memo keyed on the input object, which is usually an inline literal
+(`useTexture({ map: '/a.png' })`) and so new on every render: the hook returned a new object on
+every render, and effects or memos that depended on it re-ran every time. It now returns the
+previous record while the keys and their textures are the same, and a new one when a key, a URL
+or a loaded texture changes. Array and string inputs are unchanged.
+
+**Files changed:** `src/core/Loaders/useTexture/useTexture.tsx`, `test/browser/useTexture.test.tsx`
 
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 

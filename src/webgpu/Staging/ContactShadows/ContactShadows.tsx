@@ -182,6 +182,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
       planeGeometry,
       depthMaterial,
       blurPlane,
+      blurCamera,
       horizontalBlurMaterial,
       verticalBlurMaterial,
       renderTargetBlur,
@@ -198,11 +199,22 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
       renderTargetBlur.texture.generateMipmaps = renderTarget.texture.generateMipmaps = false
 
       // Shadow plane geometry
-      const planeGeometry = new THREE.PlaneGeometry(actualWidth, actualHeight).rotateX(Math.PI / 2)
+      const planeGeometry = new THREE.PlaneGeometry(actualWidth, actualHeight)
 
       // Blur plane mesh
       const blurPlane = new THREE.Mesh(planeGeometry)
       blurPlane.visible = false
+
+      // The blur passes get a camera of their own that stays framed on the blur plane. The shadow
+      // camera moves with the component and would see the plane off-centre, or not at all.
+      const blurCamera = new THREE.OrthographicCamera(
+        -actualWidth / 2,
+        actualWidth / 2,
+        actualHeight / 2,
+        -actualHeight / 2,
+        -1,
+        1
+      )
 
       // TSL depth material
       const depthMaterial = new DepthNodeMaterial(opacity)
@@ -216,6 +228,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
         planeGeometry,
         depthMaterial,
         blurPlane,
+        blurCamera,
         horizontalBlurMaterial,
         verticalBlurMaterial,
         renderTargetBlur,
@@ -233,7 +246,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
         horizontalBlurMaterial.blurAmount = blurAmount / 256
 
         renderer.setRenderTarget(renderTargetBlur as any)
-        renderer.render(blurPlane, shadowCamera.current)
+        renderer.render(blurPlane, blurCamera)
 
         // Vertical blur pass
         blurPlane.material = verticalBlurMaterial
@@ -241,11 +254,11 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
         verticalBlurMaterial.blurAmount = blurAmount / 256
 
         renderer.setRenderTarget(renderTarget as any)
-        renderer.render(blurPlane, shadowCamera.current)
+        renderer.render(blurPlane, blurCamera)
 
         blurPlane.visible = false
       },
-      [renderer, blurPlane, horizontalBlurMaterial, verticalBlurMaterial, renderTarget, renderTargetBlur]
+      [renderer, blurPlane, blurCamera, horizontalBlurMaterial, verticalBlurMaterial, renderTarget, renderTargetBlur]
     )
 
     // Frame counter and state preservation
@@ -314,7 +327,7 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
     return (
       <group rotation-x={Math.PI / 2} {...props} ref={ref}>
         {/* Shadow display plane - multiply blend darkens ground where shadows are */}
-        <mesh renderOrder={renderOrder} geometry={planeGeometry} scale={[1, -1, 1]} rotation={[-Math.PI / 2, 0, 0]}>
+        <mesh renderOrder={renderOrder} geometry={planeGeometry} scale={[1, -1, 1]} rotation={[Math.PI, 0, 0]}>
           <meshBasicMaterial
             map={renderTarget.texture}
             blending={THREE.MultiplyBlending}

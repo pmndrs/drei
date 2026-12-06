@@ -127,15 +127,16 @@ export function Outlines({
     const parent = group.parent as THREE.Mesh & THREE.SkinnedMesh & THREE.InstancedMesh
     if (parent && parent.geometry) {
       if (oldAngle.current !== angle || oldGeometry.current !== parent.geometry) {
-        oldAngle.current = angle
-        oldGeometry.current = parent.geometry
-
-        // Remove old mesh
+        // Remove old mesh. Its geometry is a creased copy unless it is the parent geometry it was
+        // built from, and only a copy is ours to dispose.
         let mesh = group.children?.[0] as any
         if (mesh) {
-          if (angle) mesh.geometry.dispose()
+          if (mesh.geometry !== oldGeometry.current) mesh.geometry.dispose()
           group.remove(mesh)
         }
+
+        oldAngle.current = angle
+        oldGeometry.current = parent.geometry
 
         if (parent.skeleton) {
           mesh = new THREE.SkinnedMesh()
@@ -188,14 +189,15 @@ export function Outlines({
   })
 
   React.useEffect(() => {
+    // React clears the ref before this cleanup runs, so keep the group from setup
+    const group = ref.current
     return () => {
       // Dispose everything on unmount
-      const group = ref.current
       if (!group) return
 
       const mesh = group.children[0] as THREE.Mesh<THREE.BufferGeometry, THREE.Material>
       if (mesh) {
-        if (angle) mesh.geometry.dispose()
+        if (mesh.geometry !== oldGeometry.current) mesh.geometry.dispose()
         group.remove(mesh)
       }
     }

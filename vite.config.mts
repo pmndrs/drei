@@ -65,8 +65,12 @@ export default defineConfig({
         },
         resolve: {
           alias: {
+            // The WebGL alias set: core here is core as /legacy ships it
             '#three': 'three',
+            '#drei-platform': path.resolve(__dirname, './src/utils/drei-platform.ts'),
+            '@core': path.resolve(__dirname, './src/core'),
             '@legacy': path.resolve(__dirname, './src/legacy'),
+            '@webgpu': path.resolve(__dirname, './src/webgpu'),
             '@utils': path.resolve(__dirname, './src/utils'),
           },
         },

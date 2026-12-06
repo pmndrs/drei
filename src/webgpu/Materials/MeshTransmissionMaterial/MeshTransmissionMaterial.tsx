@@ -134,6 +134,9 @@ export type MeshTransmissionMaterialProps = Omit<MeshTransmissionMaterialType, '
   samples?: number
   /** Buffer scene background (can be a texture, a cubetexture or a color), default: null */
   background?: THREE.Texture | THREE.Color
+  /** Give the buffers a stencil attachment, so stencil masks (useMask) apply to what is refracted.
+   *  Read on mount. Default: false */
+  stencilBuffer?: boolean
 }
 
 declare module '@react-three/fiber' {
@@ -729,6 +732,7 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
       background,
       anisotropy,
       anisotropicBlur,
+      stencilBuffer = false,
       debugMode = 0,
       ...props
     }: MeshTransmissionMaterialProps,
@@ -753,9 +757,10 @@ export const MeshTransmissionMaterial: ForwardRefComponent<
 
     const fboBack = useFBO(
       backsideResolution || fboWidth,
-      backsideResolution ? Math.round((backsideResolution / screenWidth) * screenHeight) : fboHeight
+      backsideResolution ? Math.round((backsideResolution / screenWidth) * screenHeight) : fboHeight,
+      { stencilBuffer }
     )
-    const fboMain = useFBO(fboWidth, fboHeight)
+    const fboMain = useFBO(fboWidth, fboHeight, { stencilBuffer })
 
     // Initialize backside material on first render
     React.useEffect(() => {

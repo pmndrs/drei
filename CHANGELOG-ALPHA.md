@@ -171,6 +171,17 @@ still uses three's GLSL `Flow` on both builds, so on WebGPU the mesh is not bent
 
 **Files changed:** `src/core/Geometry/CurveModifier/CurveModifier.stories.tsx`
 
+#### `Instances` and `ScreenQuad` stories render on both renderers (#2803)
+
+Both components are renderer-agnostic, but their stories drew with a GLSL `ShaderMaterial`, which
+`WebGPURenderer` cannot compile ("NodeBuilder: Material "ShaderMaterial" is not compatible"), so on
+the default build the story showed nothing. Each story now picks its material with `PlatformSwitch`:
+the GLSL one on `WebGLRenderer`, the same shader in TSL on `WebGPURenderer`. `ScreenQuad`'s JSDoc
+shows both, with the clip-space pass-through vertex stage the triangle needs.
+
+**Files changed:** `src/core/Helpers/Instances/Instances.stories.tsx`,
+`src/core/Geometry/ScreenQuad/ScreenQuad.stories.tsx`, `src/core/Geometry/ScreenQuad/ScreenQuad.tsx`
+
 #### Chromatic captures stories instead of timing out
 
 On Chromatic, 24 stories failed with "Component error" because capture timed out: load > 15 s or

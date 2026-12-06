@@ -348,6 +348,23 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
+
+The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the
+default (WebGPU) `Canvas` cannot compile, while the TSL version shipped only from `/webgpu`.
+`Outlines` now resolves through `#drei-platform` like `Trail`: the WebGPU build gets the TSL
+implementation and `/legacy` keeps the GLSL one, which moved to `src/legacy/Effects/Outlines`. The
+TSL version also ignored `screenspace`: both branches pushed vertices out in local units, so
+`screenspace thickness={4}` drew a hull four units thick. It now offsets in clip space as the GLSL
+version does, so the thickness is in drawing-buffer pixels at any distance. The props are the same
+on both renderers.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`,
+`src/legacy/Effects/Outlines/` (moved from `src/experimental/Effects/Outlines/Outlines.tsx`),
+`src/legacy/Effects/index.ts`, `src/legacy/Materials/index.ts`, `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `src/webgpu/Effects/Outlines/Outlines.tsx`,
+`test/browser/Outlines.test.tsx`, `component-overrides.json`
+
 #### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)
 
 `ScrollControls` measured its scroll length once, when it attached the scroll listener. If

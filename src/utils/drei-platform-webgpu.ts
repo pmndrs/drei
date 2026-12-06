@@ -24,6 +24,7 @@ export { FakeCloudMaterial as CloudMaterial } from '../webgpu/Materials/FakeClou
 
 //* Effects & Helpers --------------------------------
 export { Outlines } from '../webgpu/Effects/Outlines'
+export type { OutlinesProps } from '../webgpu/Effects/Outlines'
 
 //* Platform-specific Three.js classes --------------------------------
 export { RenderTarget } from 'three/webgpu'

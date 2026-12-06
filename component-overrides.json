@@ -33,11 +33,6 @@
     "assignee": "human-only",
     "reason": "Lives in core/ and is exported from the root entry, but patches PointsMaterial fragment GLSL through onBeforeCompile, which NodeMaterial never calls. On WebGPU the points render as hard squares instead of antialiased circles — silently, with no error. Also reads renderer.capabilities, which three/webgpu Renderer does not have. Needs a TSL implementation. Tracked in #2818."
   },
-  "Outlines": {
-    "classification": "todo",
-    "assignee": "human-only",
-    "reason": "Broken on WebGPU through both entries. The root entry exports experimental/Effects/Outlines, a GLSL ShaderMaterial that cannot compile there; the /webgpu entry exports the TSL version, which throws on every construction because an accessor fires during super() (#2813). Tracked in #2818 and #2813."
-  },
   "Splat": {
     "classification": "todo",
     "assignee": "human-only",

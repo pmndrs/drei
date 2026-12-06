@@ -23,7 +23,8 @@ export { CloudMaterial } from '../legacy/Materials/CloudMaterial'
 // Note: SparklesMaterial not exported here - Sparkles component is platform-specific (not aliased)
 
 //* Effects & Helpers --------------------------------
-export { Outlines } from '../experimental/Effects/Outlines'
+export { Outlines } from '../legacy/Effects/Outlines'
+export type { OutlinesProps } from '../legacy/Effects/Outlines'
 export { Effects } from '../legacy/Abstractions/Effects'
 
 //* Platform-specific Three.js classes --------------------------------

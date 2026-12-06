@@ -2,9 +2,9 @@
   "generated": "derived from the filesystem by scripts/audit-components.js — do not hand-edit",
   "totals": {
     "components": 144,
-    "agnostic": 107,
+    "agnostic": 108,
     "implemented": 27,
-    "todo": 4,
+    "todo": 3,
     "wontPort": 6,
     "withStory": 108,
     "webgpuImplemented": 30,
@@ -16,7 +16,7 @@
     "withRealTest": 1,
     "withDocs": 48,
     "agentOk": 1,
-    "humanOnly": 3
+    "humanOnly": 2
   },
   "components": [
     {
@@ -2974,12 +2974,12 @@
     {
       "name": "Outlines",
       "category": "Effects",
-      "classification": "todo",
-      "reason": "Broken on WebGPU through both entries. The root entry exports experimental/Effects/Outlines, a GLSL ShaderMaterial that cannot compile there; the /webgpu entry exports the TSL version, which throws on every construction because an accessor fires during super() (#2813). Tracked in #2818 and #2813.",
-      "assignee": "human-only",
+      "classification": "agnostic",
+      "reason": null,
+      "assignee": null,
       "trees": {
         "core": false,
-        "legacy": false,
+        "legacy": true,
         "webgpu": true,
         "external": false,
         "experimental": true
@@ -2992,6 +2992,12 @@
       "webgpuIsCopy": false,
       "agnosticButNot": false,
       "coverageByTree": {
+        "legacy": {
+          "story": false,
+          "test": false,
+          "docs": false,
+          "exercised": false
+        },
         "webgpu": {
           "story": true,
           "test": true,
@@ -3006,11 +3012,12 @@
         }
       },
       "shaderRisk": {
-        "glsl": false,
+        "glsl": true,
         "onBeforeCompile": false,
         "shaderMaterial": false
       },
       "paths": {
+        "legacy": "src/legacy/Effects/Outlines",
         "webgpu": "src/webgpu/Effects/Outlines",
         "experimental": "src/experimental/Effects/Outlines"
       }

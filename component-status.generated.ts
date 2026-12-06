@@ -109,7 +109,7 @@ export const componentStatus: Record<string, ComponentStatus> = {
   "NormalTexture": {"name":"NormalTexture","category":"Textures","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "OrbitControls": {"name":"OrbitControls","category":"Controls","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "OrthographicCamera": {"name":"OrthographicCamera","category":"Cameras","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
-  "Outlines": {"name":"Outlines","category":"Effects","classification":"todo","rendererSupport":"universal","story":true,"test":true,"testAsserts":false,"docs":true,"legacy":false,"webgpu":true,"webgpuStory":true,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":"human-only","reason":"Broken on WebGPU through both entries. The root entry exports experimental/Effects/Outlines, a GLSL ShaderMaterial that cannot compile there; the /webgpu entry exports the TSL version, which throws on every construction because an accessor fires during super() (#2813). Tracked in #2818 and #2813."},
+  "Outlines": {"name":"Outlines","category":"Effects","classification":"agnostic","rendererSupport":"universal","story":true,"test":true,"testAsserts":false,"docs":true,"legacy":true,"webgpu":true,"webgpuStory":true,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "PerformanceMonitor": {"name":"PerformanceMonitor","category":"Performance","classification":"agnostic","rendererSupport":"universal","story":false,"test":true,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "PerspectiveCamera": {"name":"PerspectiveCamera","category":"Cameras","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "PivotControls": {"name":"PivotControls","category":"Gizmos","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
@@ -181,9 +181,9 @@ export const componentStatus: Record<string, ComponentStatus> = {
 
 export const componentStatusTotals = {
   "components": 144,
-  "agnostic": 107,
+  "agnostic": 108,
   "implemented": 27,
-  "todo": 4,
+  "todo": 3,
   "wontPort": 6,
   "withStory": 108,
   "webgpuImplemented": 30,
@@ -195,7 +195,7 @@ export const componentStatusTotals = {
   "withRealTest": 1,
   "withDocs": 48,
   "agentOk": 1,
-  "humanOnly": 3
+  "humanOnly": 2
 } as const
 
 /** Status for a component, or `undefined` if the audit does not know it. */

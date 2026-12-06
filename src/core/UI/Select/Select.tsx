@@ -66,9 +66,12 @@ export function Select({
     },
     []
   )
+  // onChange follows every selection change, onChangePointerUp only those made with the pointer up
   React.useEffect(() => {
-    if (downed) onChange?.(active)
-    else onChangePointerUp?.(active)
+    onChange?.(active)
+  }, [active])
+  React.useEffect(() => {
+    if (!downed) onChangePointerUp?.(active)
   }, [active, downed])
   const onClick = React.useCallback((e) => {
     e.stopPropagation()

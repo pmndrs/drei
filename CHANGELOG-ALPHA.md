@@ -147,6 +147,17 @@ multiply `margin` by the factor in the second column for your fov.
 
 **Files changed:** `src/core/Staging/Bounds/Bounds.tsx`, `test/browser/Bounds.test.tsx` (new)
 
+#### `Select` calls `onChange` on every selection change (#2726, #2170)
+
+`onChange` is documented as the callback for selection changes, but it only fired while a box
+selection was being dragged, so click selections, shift-click toggles and deselecting by clicking
+empty space never reached it. It now fires on every change, including once on mount with `[]`.
+During a box drag it fires as before. `onChangePointerUp` is unchanged: it still fires whenever the
+selection changes with the pointer up, and once when a box drag ends. Code that used both callbacks
+for a click selection now gets the same array from each.
+
+**Files changed:** `src/core/UI/Select/Select.tsx`, `test/browser/Select.test.tsx` (new)
+
 ### Internal
 
 #### Chromatic captures stories instead of timing out

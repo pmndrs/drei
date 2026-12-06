@@ -1,12 +1,12 @@
 {
   "generated": "derived from the filesystem by scripts/audit-components.js — do not hand-edit",
   "totals": {
-    "components": 144,
-    "agnostic": 109,
+    "components": 145,
+    "agnostic": 110,
     "implemented": 27,
     "todo": 1,
     "wontPort": 7,
-    "withStory": 108,
+    "withStory": 109,
     "webgpuImplemented": 32,
     "webgpuWithStory": 16,
     "webgpuExercised": 31,
@@ -14,7 +14,7 @@
     "agnosticButNot": 0,
     "withTestFile": 56,
     "withRealTest": 3,
-    "withDocs": 48,
+    "withDocs": 49,
     "agentOk": 1,
     "humanOnly": 0
   },
@@ -3418,6 +3418,43 @@
       },
       "paths": {
         "core": "src/core/Geometry/QuadraticBezierLine"
+      }
+    },
+    {
+      "name": "Raycaster",
+      "category": "Gizmos",
+      "classification": "agnostic",
+      "reason": null,
+      "assignee": null,
+      "trees": {
+        "core": true,
+        "legacy": false,
+        "webgpu": false,
+        "external": false,
+        "experimental": false
+      },
+      "story": true,
+      "test": false,
+      "testAsserts": false,
+      "exercised": true,
+      "docs": true,
+      "webgpuIsCopy": false,
+      "agnosticButNot": false,
+      "coverageByTree": {
+        "core": {
+          "story": true,
+          "test": false,
+          "docs": true,
+          "exercised": true
+        }
+      },
+      "shaderRisk": {
+        "glsl": false,
+        "onBeforeCompile": false,
+        "shaderMaterial": false
+      },
+      "paths": {
+        "core": "src/core/Gizmos/Raycaster"
       }
     },
     {

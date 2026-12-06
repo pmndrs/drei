@@ -120,6 +120,7 @@ export const componentStatus: Record<string, ComponentStatus> = {
   "Preload": {"name":"Preload","category":"Loaders","classification":"agnostic","rendererSupport":"universal","story":true,"test":true,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "PresentationControls": {"name":"PresentationControls","category":"Controls","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "QuadraticBezierLine": {"name":"QuadraticBezierLine","category":"Geometry","classification":"agnostic","rendererSupport":"universal","story":false,"test":true,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
+  "Raycaster": {"name":"Raycaster","category":"Gizmos","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "RenderCubeTexture": {"name":"RenderCubeTexture","category":"Portal","classification":"agnostic","rendererSupport":"universal","story":true,"test":true,"testAsserts":false,"docs":false,"legacy":true,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "RenderTexture": {"name":"RenderTexture","category":"Portal","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "Resize": {"name":"Resize","category":"Staging","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
@@ -180,12 +181,12 @@ export const componentStatus: Record<string, ComponentStatus> = {
 }
 
 export const componentStatusTotals = {
-  "components": 144,
-  "agnostic": 109,
+  "components": 145,
+  "agnostic": 110,
   "implemented": 27,
   "todo": 1,
   "wontPort": 7,
-  "withStory": 108,
+  "withStory": 109,
   "webgpuImplemented": 32,
   "webgpuWithStory": 16,
   "webgpuExercised": 31,
@@ -193,7 +194,7 @@ export const componentStatusTotals = {
   "agnosticButNot": 0,
   "withTestFile": 56,
   "withRealTest": 3,
-  "withDocs": 48,
+  "withDocs": 49,
   "agentOk": 1,
   "humanOnly": 0
 } as const

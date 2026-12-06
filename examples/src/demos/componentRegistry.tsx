@@ -771,6 +771,14 @@ export const components: DreiComponent[] = [
     notes: '',
   },
   {
+    name: 'Raycaster',
+    category: 'Helpers',
+    title: 'Raycaster',
+    description: 'Declarative raycaster that draws its ray and hits each frame.',
+    path: '/core/helpers/raycaster',
+    notes: '',
+  },
+  {
     name: 'useDepthBuffer',
     category: 'Helpers',
     title: 'useDepthBuffer',

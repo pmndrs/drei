@@ -283,6 +283,17 @@ length is now measured on every scroll.
 **Files changed:** `src/core/Controls/ScrollControls/ScrollControls.tsx`,
 `test/browser/ScrollControls.test.tsx` (new)
 
+#### `ContactShadows` blurs correctly away from the origin (#2758)
+
+The blur passes rendered a plane fixed at the world origin through the shadow camera, which moves
+with the component. Placed anywhere but the origin, the shadow was blurred off-centre and
+cropped, or lost entirely once the camera no longer saw the plane. Both implementations, legacy
+and WebGPU, now blur through a camera of their own that stays on the blur plane. Shadows at the
+origin are unchanged.
+
+**Files changed:** `src/legacy/Materials/ContactShadows/ContactShadows.tsx`,
+`src/webgpu/Staging/ContactShadows/ContactShadows.tsx`, `test/browser/ContactShadows.test.tsx` (new)
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

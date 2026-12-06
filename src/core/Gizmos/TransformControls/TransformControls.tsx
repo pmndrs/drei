@@ -116,6 +116,8 @@ export const TransformControls: ForwardRefComponent<TransformControlsProps, Tran
         () => new TransformControlsImpl(explCamera, explDomElement),
         [explCamera, explDomElement]
       )
+      // The controls are not a scene object: what draws the gizmo is their helper
+      const helper = React.useMemo(() => controls.getHelper(), [controls])
       const group = React.useRef<THREE.Group>(null!)
 
       React.useLayoutEffect(() => {
@@ -207,6 +209,7 @@ export const TransformControls: ForwardRefComponent<TransformControlsProps, Tran
             minZ={minZ}
             maxZ={maxZ}
           />
+          <primitive object={helper} />
           <group ref={group} {...props}>
             {children}
           </group>

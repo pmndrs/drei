@@ -296,6 +296,16 @@ Without a `renderOrder` the output is unchanged.
 
 **Files changed:** `src/core/Helpers/Svg/Svg.tsx`, `test/browser/Svg.test.tsx` (new)
 
+#### `TransformControls` shows its gizmo again
+
+Since three r169 `TransformControls` is no longer a scene object: the gizmo is the object returned
+by `controls.getHelper()`. v11 moved from three-stdlib's controls to three's own and only mounted
+the controls, so nothing was drawn and there were no handles to drag. The helper is now part of
+the scene.
+
+**Files changed:** `src/core/Gizmos/TransformControls/TransformControls.tsx`,
+`test/browser/TransformControls.test.tsx`
+
 #### `TransformControls` passes `minX`/`maxX`/... and the plane toggles to the controls (#2337)
 
 three's `TransformControls` clamps a translated object to `minX`/`maxX`/`minY`/`maxY`/`minZ`/`maxZ`

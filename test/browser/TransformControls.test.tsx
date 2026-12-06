@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { createRoot, extend } from '@react-three/fiber/legacy'
-import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, WebGLRenderer } from 'three'
+import { BoxGeometry, Group, Mesh, MeshBasicMaterial, PerspectiveCamera, Scene, WebGLRenderer } from 'three'
 import type { TransformControls as TransformControlsImpl } from 'three/examples/jsm/controls/TransformControls.js'
 import { afterEach, beforeEach, describe, expect, test } from 'vitest'
 import { TransformControls } from '../../src/core/Gizmos/TransformControls/TransformControls'
@@ -40,6 +40,22 @@ afterEach(() => {
 })
 
 describe('TransformControls (#2337)', () => {
+  test('adds the gizmo to the scene', async () => {
+    // Since three r169 the controls are not a scene object: the gizmo is controls.getHelper()
+    const controls = React.createRef<TransformControlsImpl>()
+    await root.render(
+      <TransformControls ref={controls}>
+        <mesh>
+          <boxGeometry />
+          <meshBasicMaterial />
+        </mesh>
+      </TransformControls>
+    )
+    const helper = controls.current!.getHelper()
+    expect((helper.parent as Scene | null)?.isScene).toBe(true)
+    expect(helper.visible).toBe(true)
+  })
+
   test('passes bounds and plane-handle toggles to the controls', async () => {
     const controls = React.createRef<TransformControlsImpl>()
     const mesh = React.createRef<Mesh>()

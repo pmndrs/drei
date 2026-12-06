@@ -160,6 +160,17 @@ for a click selection now gets the same array from each.
 
 ### Internal
 
+#### The `CurveModifier` story draws its curve with a `Line` (#2803)
+
+The story drew the closed curve with a `LineLoop`, which `WebGPURenderer` does not support: every
+frame logged "Objects of type THREE.LineLoop are not supported". A closed `CatmullRomCurve3`'s points
+end where they start, so a plain `Line` draws the same loop on both renderers. The component itself
+still uses three's GLSL `Flow` on both builds, so on WebGPU the mesh is not bent. three's
+`CurveModifierGPU` `Flow` is not a drop-in: its `uniforms` are plain numbers rather than
+`{ value }` objects, so the documented `ref.current.uniforms.pathOffset.value = ...` would throw.
+
+**Files changed:** `src/core/Geometry/CurveModifier/CurveModifier.stories.tsx`
+
 #### Chromatic captures stories instead of timing out
 
 On Chromatic, 24 stories failed with "Component error" because capture timed out: load > 15 s or

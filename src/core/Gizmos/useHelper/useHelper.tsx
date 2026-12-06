@@ -9,6 +9,9 @@ type HelperConstructor = new (...args: any[]) => any
 // extends Group) yield an empty tuple; that must map to [], not never, or no
 // argument list is assignable at all.
 type HelperArgs<T> = T extends [infer _, ...infer R] ? R : []
+// What the helper is built on: its constructor's first parameter (an Object3D for
+// three's helpers, a Raycaster for RaycasterHelper).
+type HelperTarget<T> = T extends [infer F, ...any[]] ? F : Object3D
 
 /**
  * Adds a helper visualization to an existing object. Auto-updates and removes on unmount.
@@ -25,7 +28,7 @@ type HelperArgs<T> = T extends [infer _, ...infer R] ? R : []
  * ```
  */
 export function useHelper<T extends HelperConstructor>(
-  object3D: React.RefObject<Object3D | null> | Falsey,
+  object3D: React.RefObject<HelperTarget<ConstructorParameters<T>> | null> | Falsey,
   helperConstructor: T,
   ...args: HelperArgs<ConstructorParameters<T>>
 ) {
@@ -77,10 +80,11 @@ export const Helper = <T extends HelperConstructor>({
   args = [] as never,
 }: HelperProps<T>) => {
   const thisRef = React.useRef<Object3D>(null!)
-  const parentRef = React.useRef<Object3D>(null!)
+  // <Helper> always builds on its parent, an Object3D
+  const parentRef = React.useRef<HelperTarget<ConstructorParameters<T>>>(null!)
 
   React.useLayoutEffect(() => {
-    parentRef.current = thisRef.current.parent!
+    parentRef.current = thisRef.current.parent as HelperTarget<ConstructorParameters<T>>
   })
 
   useHelper(parentRef, helperConstructor, ...args)

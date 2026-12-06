@@ -2,9 +2,10 @@ import * as React from 'react'
 import { flushSync as flushDOM } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { createRoot as createThreeRoot, extend, flushSync } from '@react-three/fiber/legacy'
-import { Group, WebGLRenderer } from 'three'
+import { Group, Vector3, WebGLRenderer } from 'three'
 import { WebGPURenderer } from 'three/webgpu'
-import { createRoot as createWebGPURoot } from '@react-three/fiber'
+import { createRoot as createWebGPURoot, type RootState } from '@react-three/fiber'
+import { useThree } from '@react-three/fiber/extension'
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Html } from '../../src/core/UI/Html/Html'
 
@@ -165,5 +166,32 @@ describe.each(['WebGLRenderer', 'WebGPURenderer'])('%s', (rendererType) => {
     root.render(<Labels />)
     await expect.poll(() => container.querySelector('[data-label]')?.parentElement?.style.transform).toBe('none')
     expect(container.querySelectorAll('[data-label]').length).toBe(3)
+  })
+
+  test('a transformed label stays on its projected position when the canvas width is odd', async () => {
+    container.style.position = 'relative'
+    await sceneRoot.configure({ size: { width: 301, height: 301, top: 0, left: 0 } })
+    let state!: RootState
+    function CaptureState() {
+      state = useThree()
+      return null
+    }
+    const position = new Vector3(1, 0.5, 0)
+    sceneRoot.render(
+      <>
+        <CaptureState />
+        <Html transform position={position}>
+          <div data-box style={{ width: 20, height: 20 }} />
+        </Html>
+      </>
+    )
+    await expect.poll(() => container.querySelector('[data-box]')).not.toBeNull()
+    state.advance(performance.now())
+    state.advance(performance.now())
+    const box = container.querySelector('[data-box]')!.getBoundingClientRect()
+    const origin = container.getBoundingClientRect()
+    const projected = position.clone().project(state.camera)
+    expect(box.x + box.width / 2 - origin.x).toBeCloseTo(((projected.x + 1) / 2) * 301, 0)
+    expect(box.y + box.height / 2 - origin.y).toBeCloseTo(((1 - projected.y) / 2) * 301, 0)
   })
 })

@@ -273,6 +273,28 @@ Controls use Three's built-in editors and support nested folders, colors, slider
 
 ### Bug Fixes
 
+#### `Html transform` stays on its projected position at odd canvas sizes (#2783)
+
+With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its
+object. The outer translate and the wrapper's perspective origin were rounded separately, and the
+half-pixel gap between them is magnified by the perspective. Both now derive from the wrapper size,
+and the transformed divs use `transform-origin: 0 0`, which also removes the half-pixel origin
+Safari rounds at DPR 1 (#720). `pixelPerfect` no longer applies in transform mode; it still snaps
+the non-transform position.
+
+**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`
+
+#### `Outlines` `screenspace` is no longer inverted (#2072)
+
+#2048 changed the `screenspace` uniform from `float` to `bool` and rewrote `screenspace == 0.0` as
+`screenspace`, which swapped the two branches. Since then the default treated `thickness` as pixels
+(the default `0.05` drew nothing), and `screenspace` treated it as world units (`thickness={4}`
+wrapped the mesh in a hull four units thick). The branches are back the right way round:
+`screenspace` thickness is in drawing-buffer pixels at any distance, the default is in world units.
+
+**Files changed:** `src/experimental/Effects/Outlines/Outlines.tsx`, `docs/abstractions/outlines.mdx`,
+`test/browser/Outlines.test.tsx` (new), `vite.config.mts`
+
 #### `MeshTransmissionMaterial` no longer bundles a second copy of three's nodes (#2905)
 
 The WebGPU `MeshTransmissionMaterial` imported `PhysicalLightingModel` from

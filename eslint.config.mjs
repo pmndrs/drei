@@ -8,7 +8,7 @@ import tsParser from '@typescript-eslint/parser'
 export default [
   //* Global Ignores ==============================
   {
-    ignores: ['.storybook/public', '**/dist/', '**/node_modules/', '**/storybook-static/', '**/examples/'],
+    ignores: ['.yarn/', '.storybook/public', '**/dist/', '**/node_modules/', '**/storybook-static/', '**/examples/'],
   },
 
   //* Storybook Rules ==============================

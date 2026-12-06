@@ -66,6 +66,8 @@ export default defineConfig({
         resolve: {
           alias: {
             '#three': 'three',
+            '@legacy': path.resolve(__dirname, './src/legacy'),
+            '@utils': path.resolve(__dirname, './src/utils'),
           },
         },
         test: {

@@ -1,4 +1,5 @@
 dist/
+.yarn/
 storybook-static/
 public/
 *.typeface.json

@@ -294,6 +294,16 @@ origin are unchanged.
 **Files changed:** `src/legacy/Materials/ContactShadows/ContactShadows.tsx`,
 `src/webgpu/Staging/ContactShadows/ContactShadows.tsx`, `test/browser/ContactShadows.test.tsx` (new)
 
+#### `Html` recomputes occlusion when `occlude` changes (#2757, #2702)
+
+`Html` only recomputed occlusion when the camera or the object moved, so toggling `occlude` or
+passing new occluders changed nothing (visibility, `onOcclude`, z-index range) until something
+moved. A change of the prop now forces one recompute on the next frame and invalidates, so it also
+applies under `frameloop="demand"`. `occlude` arrays are compared item by item, so an inline
+`occlude={[ref]}` does not schedule a frame on every render.
+
+**Files changed:** `src/core/UI/Html/Html.tsx`, `test/browser/Html.test.tsx`
+
 #### `Html transform` stays on its projected position at odd canvas sizes (#2783)
 
 With an odd canvas width or height, a transformed `Html` was painted tens of pixels away from its

@@ -2,7 +2,7 @@ import * as React from 'react'
 import { flushSync as flushDOM } from 'react-dom'
 import { createRoot, type Root } from 'react-dom/client'
 import { createRoot as createThreeRoot, extend, flushSync } from '@react-three/fiber/legacy'
-import { Group, Vector3, WebGLRenderer } from 'three'
+import { Group, Mesh, Vector3, WebGLRenderer } from 'three'
 import { WebGPURenderer } from 'three/webgpu'
 import { createRoot as createWebGPURoot, type RootState } from '@react-three/fiber'
 import { useThree } from '@react-three/fiber/extension'
@@ -166,6 +166,45 @@ describe.each(['WebGLRenderer', 'WebGPURenderer'])('%s', (rendererType) => {
     root.render(<Labels />)
     await expect.poll(() => container.querySelector('[data-label]')?.parentElement?.style.transform).toBe('none')
     expect(container.querySelectorAll('[data-label]').length).toBe(3)
+  })
+
+  test('changing occlude recomputes occlusion without the camera moving', async () => {
+    let state!: RootState
+    function CaptureState() {
+      state = useThree()
+      return null
+    }
+    const wall = React.createRef<Mesh>()
+    const onOcclude = vi.fn()
+    function Scene({ occlude }: { occlude?: React.RefObject<Mesh>[] }) {
+      return (
+        <>
+          <CaptureState />
+          {/* Between the default camera (z = 5) and the label at the origin */}
+          <mesh ref={wall} position={[0, 0, 2]}>
+            <planeGeometry args={[4, 4]} />
+            <meshBasicMaterial />
+          </mesh>
+          <Html occlude={occlude} onOcclude={onOcclude}>
+            <div data-occluded />
+          </Html>
+        </>
+      )
+    }
+    sceneRoot.render(<Scene />)
+    await expect.poll(() => container.querySelector('[data-occluded]')).not.toBeNull()
+    state.advance(performance.now())
+    expect(onOcclude).not.toHaveBeenCalled()
+
+    // Nothing moves; only the prop changes
+    const lastOcclusion = () => {
+      state.advance(performance.now())
+      return onOcclude.mock.lastCall?.[0]
+    }
+    sceneRoot.render(<Scene occlude={[wall as React.RefObject<Mesh>]} />)
+    await expect.poll(lastOcclusion).toBe(true)
+    sceneRoot.render(<Scene />)
+    await expect.poll(lastOcclusion).toBe(false)
   })
 
   test('a transformed label stays on its projected position when the canvas width is odd', async () => {

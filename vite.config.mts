@@ -38,7 +38,12 @@ export default defineConfig({
           browser: {
             enabled: true,
             headless: true,
-            provider: playwright({}),
+            provider: playwright({
+              // Headless Chromium has no camera, so getUserMedia rejects with NotSupportedError and
+              // the WebcamVideoTexture story fails the run with an unhandled error. Chromium's fake
+              // capture device gives it a real stream to draw instead.
+              launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+            }),
             instances: [
               {
                 browser: 'chromium',

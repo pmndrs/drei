@@ -220,6 +220,15 @@ materials, so it is in core and works on both renderers; no dependency is added.
 
 ### Internal
 
+#### The story test browser has a fake camera
+
+Headless Chromium has no camera, so `getUserMedia` rejected with `NotSupportedError` in the
+`WebcamVideoTexture` story. Every story still passed, but the unhandled error made
+`yarn test:stories:legacy` exit non-zero. The story project now launches Chromium with its fake
+capture device, so the story draws a real stream and both story runs exit clean.
+
+**Files changed:** `vite.config.mts`
+
 #### drei develops and tests against three 0.187
 
 `three` and `@types/three` move from 0.185 to 0.187 in drei's dev dependencies and in the example

@@ -36,6 +36,9 @@ export { WebGLCubeRenderTarget as CubeRenderTarget } from 'three'
 // Gainmap decoding renders on the GPU and reads the result back, so each renderer needs its own loader
 export { GainMapLoader, HDRJPGLoader } from '@monogrid/gainmap-js'
 
+//* Helpers --------------------------------
+export { useDepthBuffer } from '../legacy/Helpers/useDepthBuffer'
+
 //* Portal --------------------------------
 export { RenderTexture } from '../legacy/Portal/RenderTexture'
 export { RenderCubeTexture } from '../legacy/Portal/RenderCubeTexture'

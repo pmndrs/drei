@@ -376,6 +376,28 @@ on both renderers.
 `src/utils/drei-platform-webgpu.ts`, `src/webgpu/Effects/Outlines/Outlines.tsx`,
 `test/browser/Outlines.test.tsx`, `component-overrides.json`
 
+#### `useDepthBuffer` from the root entry is the WebGPU implementation; `frames` holds (#2803, #2825)
+
+The root and `/webgpu` entries exported the single-target `useDepthBuffer` from `core/`, which
+renders the scene into a target and returns that target's `DepthTexture`. A mesh in the scene that
+samples it is then drawn into the very target it samples: WebGPU rejects that usage, and the WebGL
+backend reports a feedback loop (`INVALID_OPERATION`). The ping-pong version in
+`src/webgpu/Helpers/useDepthBuffer`, which copies the depth into a second target, was not exported
+from any entry. `useDepthBuffer` now resolves through `#drei-platform`: the WebGPU build gets the
+ping-pong version, `/legacy` keeps the single-target one. This also gives `/webgpu`'s `SpotLight` the
+`depthCapture` phase it orders itself around. On WebGPU the hook returns a colour texture with the
+depth in its red channel instead of a `DepthTexture`; sample `.r` / `.x` as before. Its copy target
+was 8 bits per channel, which quantised the depth too coarsely for soft edges; it is half float now.
+
+The single-target version kept its capture count in a `let` in the hook body, so every re-render
+started the count again and `frames` only held while the component never re-rendered. It is a ref
+now, as in the WebGPU version.
+
+**Files changed:** `src/core/Helpers/useDepthBuffer/useDepthBuffer.ts`,
+`src/legacy/Helpers/useDepthBuffer/` (moved from `src/core/Helpers/useDepthBuffer/useDepthBuffer.ts`),
+`src/webgpu/Helpers/useDepthBuffer/useDepthBuffer.ts`, `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `test/browser/useDepthBuffer.test.tsx` (new)
+
 #### `ScrollControls` scrolls the right way after a Suspense fallback (#2896)
 
 `ScrollControls` measured its scroll length once, when it attached the scroll listener. If

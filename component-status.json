@@ -4936,7 +4936,7 @@
       "assignee": null,
       "trees": {
         "core": true,
-        "legacy": false,
+        "legacy": true,
         "webgpu": true,
         "external": false,
         "experimental": false
@@ -4950,6 +4950,12 @@
       "agnosticButNot": false,
       "coverageByTree": {
         "core": {
+          "story": false,
+          "test": false,
+          "docs": false,
+          "exercised": false
+        },
+        "legacy": {
           "story": false,
           "test": false,
           "docs": false,
@@ -4969,6 +4975,7 @@
       },
       "paths": {
         "core": "src/core/Helpers/useDepthBuffer",
+        "legacy": "src/legacy/Helpers/useDepthBuffer",
         "webgpu": "src/webgpu/Helpers/useDepthBuffer"
       }
     },

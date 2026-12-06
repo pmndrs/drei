@@ -10,6 +10,7 @@ import {
   DepthTexture,
   DepthFormat,
   FloatType,
+  HalfFloatType,
   RenderTarget,
   PlaneGeometry,
   Mesh,
@@ -59,8 +60,9 @@ function useDepthBuffer({ size = 256, frames = Infinity }: UseDepthBufferOptions
     depthTexA.type = FloatType
     const tA = new RenderTarget(w, h, { depthTexture: depthTexA, depthBuffer: true })
 
-    // Target B: copy target for sampling (color buffer stores depth values)
-    const tB = new RenderTarget(w, h, { depthBuffer: false })
+    // Target B: copy target for sampling (color buffer stores depth values). Half float: 8 bits per
+    // channel would quantise the depth far too coarsely, and a float32 target is not filterable.
+    const tB = new RenderTarget(w, h, { depthBuffer: false, type: HalfFloatType })
 
     // Create TSL material for depth copy
     const depthTex = uniformTexture(new Texture())

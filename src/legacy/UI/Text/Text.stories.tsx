@@ -100,11 +100,13 @@ export const TextSt = {
 
 //
 
+// glyph's outline stops where its MSDF atlas runs out of distances: 5% of the font size
 export const TextOutlineSt = {
   args: {
     ...shared,
     outlineWidth: 2,
     outlineColor: '#ffffff',
+    webgpu: { outlineWidth: '5%' },
   },
   render: (args) => <TextScene {...args} />,
   name: 'Outline',

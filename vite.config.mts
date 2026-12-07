@@ -1,5 +1,5 @@
 /// <reference types="vitest/config" />
-import { defineConfig } from 'vite'
+import { defineConfig, type Plugin } from 'vite'
 import react from '@vitejs/plugin-react'
 import glslifyPlugin from 'vite-plugin-glslify'
 const glslify = (glslifyPlugin as { default?: typeof glslifyPlugin }).default ?? glslifyPlugin
@@ -11,9 +11,27 @@ import { playwright } from '@vitest/browser-playwright'
 const __filename = fileURLToPath(import.meta.url)
 const __dirname = path.dirname(__filename)
 
+// Vitest's browser mode wraps every dynamic import in a call on a global that only its page has.
+// @pmndrs/glyph bakes fonts in module workers that import their Wasm glue dynamically, so without
+// this they throw "Cannot read properties of undefined (reading 'wrapDynamicImport')" and no
+// story or test can use a .ttf font. Only the test runner needs it; Storybook and apps do not.
+function glyphWorkersUnderVitest(): Plugin {
+  return {
+    name: 'drei-glyph-workers-under-vitest',
+    enforce: 'post',
+    transform(code, id) {
+      if (!/@pmndrs\/glyph\/dist\/.*worker\.js/.test(id)) return null
+      return {
+        code: `globalThis.__vitest_browser_runner__ ??= { wrapDynamicImport: (load) => load() };\n${code}`,
+        map: null,
+      }
+    },
+  }
+}
+
 // More info at: https://storybook.js.org/docs/next/writing-tests/integrations/vitest-addon
 export default defineConfig({
-  plugins: [react(), glslify()],
+  plugins: [react(), glslify(), glyphWorkersUnderVitest()],
   // Expose DREI_STRICT_GPU to the browser so `.storybook/vitest.setup.ts` can
   // decide whether uncaptured WebGPU errors fail a story (#2817).
   envPrefix: ['VITE_', 'DREI_'],
@@ -72,7 +90,16 @@ export default defineConfig({
             '@react-three/fiber/extension',
             'react',
             'react-dom/client',
+            // Text: troika for the WebGL build, @pmndrs/glyph for the WebGPU one. glyph finds its Wasm
+            // and workers next to its own files, so it stays out of the pre-bundle; what it imports
+            // goes in, so that it shares one three with the tests.
+            'three/tsl',
+            'troika-three-text',
+            'suspend-react',
+            'ajv',
+            'gltf-validator',
           ],
+          exclude: ['@pmndrs/glyph'],
         },
         resolve: {
           alias: {

@@ -289,7 +289,6 @@ const LoadedText = /* @__PURE__ */ React.forwardRef<TextObject, LoadedTextProps>
         ...(hasShadow ? { shadow: { color: outline, offset: [offsetX, offsetY] as const } } : {}),
       }),
       // fill and outline stand in the list as their values, fillKey and outlineKey
-       
       [fontSize, lineHeight, letterSpacing, direction, fillKey, outlineKey, width, hasShadow, offsetX, offsetY]
     )
 

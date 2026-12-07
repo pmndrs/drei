@@ -113,6 +113,29 @@ export const PointMaterialBuffer = {
 
 //
 
+/**
+ * `frustumCulled` culls on the bounding sphere of the points. The object sits 500 units to
+ * the left, far out of view, and its points are 500 units to its right, at the centre: a
+ * Sprite's own test looks at the object's origin and would drop the whole cloud.
+ */
+function FrustumCulledScene(props: React.ComponentProps<typeof Points>) {
+  const [positions] = React.useState(() =>
+    makeBuffer({ length: 2_000 * 3 }, (_, i) => (i % 3 === 0 ? 500 : 0) + MathUtils.randFloatSpread(8))
+  )
+  return (
+    <Points {...props} positions={positions} position={[-500, 0, 0]} frustumCulled>
+      <PointMaterial transparent color="orange" size={0.25} depthWrite={false} />
+    </Points>
+  )
+}
+
+export const FrustumCulled = {
+  render: (args) => <FrustumCulledScene {...args} />,
+  name: 'Frustum culled',
+} satisfies Story
+
+//
+
 function PointEvent({ color, ...props }) {
   const [hovered, setHover] = React.useState(false)
   const [clicked, setClick] = React.useState(false)

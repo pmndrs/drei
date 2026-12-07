@@ -6,6 +6,7 @@ import {
   bindPositionNode,
   createQuadGeometry,
   instanced,
+  intersectsFrustumInstances,
   raycastInstances,
 } from './Points'
 
@@ -109,6 +110,63 @@ function castPoint(point: PositionPoint, from: THREE.Vector3, threshold = 0.1) {
   point.raycast(raycaster, hits)
   return hits
 }
+
+describe('Points (WebGPU) frustum culling', () => {
+  // A camera at the origin looking down -z
+  function frustum() {
+    const camera = new THREE.PerspectiveCamera(50, 1, 0.1, 100)
+    camera.updateMatrixWorld()
+    return new THREE.Frustum().setFromProjectionMatrix(
+      new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse)
+    )
+  }
+
+  it('bounds the points, not the unit quad', () => {
+    const { geometry } = cloud([10, 0, 0, 14, 0, 0])
+    geometry.computeBoundingSphere()
+    expect(geometry.boundingSphere!.center.toArray()).toEqual([12, 0, 0])
+    expect(geometry.boundingSphere!.radius).toBeCloseTo(2)
+  })
+
+  it('bounds only the drawn points, and stride-2 points at z = 0', () => {
+    const sprite = cloud([1, 1, 3, 1, 100, 100], 2)
+    sprite.geometry.instanceCount = 2
+    sprite.geometry.computeBoundingSphere()
+    expect(sprite.geometry.boundingSphere!.center.toArray()).toEqual([2, 1, 0])
+    expect(sprite.geometry.boundingSphere!.radius).toBeCloseTo(1)
+  })
+
+  it('keeps a cloud whose points are in view although its origin is not', () => {
+    const sprite = cloud([500, 0, -10, 501, 0, -10])
+    sprite.position.set(-500, 0, 0)
+    sprite.updateMatrixWorld()
+    // Sprite's own test looks at the origin, which is far outside
+    expect(frustum().intersectsSprite(sprite)).toBe(false)
+    expect(intersectsFrustumInstances.call(sprite, frustum())).toBe(true)
+  })
+
+  it('culls a cloud whose points are out of view although its origin is in view', () => {
+    const sprite = cloud([500, 0, -10, 501, 0, -10])
+    sprite.position.set(0, 0, -10)
+    sprite.updateMatrixWorld()
+    expect(frustum().intersectsSprite(sprite)).toBe(true)
+    expect(intersectsFrustumInstances.call(sprite, frustum())).toBe(false)
+  })
+
+  it('culls an empty cloud', () => {
+    const sprite = cloud([])
+    expect(intersectsFrustumInstances.call(sprite, frustum())).toBe(false)
+  })
+
+  it('keeps the sphere until it is recomputed, as THREE.Points does', () => {
+    const sprite = cloud([0, 0, -10])
+    expect(intersectsFrustumInstances.call(sprite, frustum())).toBe(true)
+    sprite.geometry.getAttribute(INSTANCE_POSITION).setXYZ(0, 500, 0, -10)
+    expect(intersectsFrustumInstances.call(sprite, frustum())).toBe(true)
+    sprite.geometry.computeBoundingSphere()
+    expect(intersectsFrustumInstances.call(sprite, frustum())).toBe(false)
+  })
+})
 
 describe('Points (WebGPU) <Point> raycast', () => {
   it('reports the hit point and distance in world space', () => {

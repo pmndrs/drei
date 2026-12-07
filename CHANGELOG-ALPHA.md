@@ -6,6 +6,51 @@ This changelog tracks changes made during the v11 alpha development cycle.
 
 ### Breaking Changes
 
+#### `Text` on WebGPU, built on `@pmndrs/glyph` (#2588)
+
+`@react-three/drei` and `@react-three/drei/webgpu` export `Text` again. It is a new implementation
+on [@pmndrs/glyph](https://github.com/pmndrs/glyph) for `WebGPURenderer` (WebGPU and WebGL2
+backends). `@react-three/drei/legacy` keeps the troika-three-text `Text`, unchanged: glyph does not
+draw on the classic `WebGLRenderer`. Core re-exports the build's implementation through
+`#drei-platform`.
+
+The two share prop names, not every behaviour. On WebGPU:
+
+- `font` is a `.font.glb` baked with `glyph bake`. A `.ttf`/`.otf` URL and the default font are
+  baked in the browser, which takes seconds and breaks in bundled production builds (Vite 5.4 and
+  8.4 builds throw `Worker failed`); `<Text>` warns when it does that. `.woff`/`.woff2` throw.
+- `anchorX`/`anchorY` take keywords only. `outlineWidth` is limited to 5% of `fontSize`.
+  `outlineOffsetX`/`outlineOffsetY` draw a hard shadow.
+- `outlineBlur`, `strokeWidth`/`strokeColor`/`strokeOpacity`, `characters`, `clipRect`,
+  `curveRadius`, `depthOffset`, `overflowWrap`, `fontWeight`, `fontStyle`, `sdfGlyphSize`,
+  `glyphGeometryDetail` and `debugSDF` are not supported: absent from `TextProps`, and a warning at
+  runtime.
+- `material` is a glyph text material, not a three material given as a child. The ref is glyph's
+  `Text` (an `Object3D`), not a `Mesh`.
+
+Vite 5 to 7 need `optimizeDeps: { exclude: ['@pmndrs/glyph'] }` for glyph to find its Wasm file.
+
+drei now depends on `@pmndrs/glyph`, pinned to `0.2.0-canary-fed7a9ec-20261206`: 0.1.0 declares
+`react <19.3` and fails `npm install` next to React 19.3. It adds about 25 MB to `node_modules`
+and, for apps that import `Text` from the root entry, 554 kB of minified JavaScript (163 kB gzipped)
+plus a 1.3 MB Wasm file (0.5 MB gzipped). Both are loaded when the first text mounts: drei imports
+glyph dynamically, so a bundler puts it in a chunk of its own, and apps that do not import `Text`
+bundle none of it. `Text` is left out of `/native`.
+
+The full prop table is in `devDocs/MIGRATION_V10_TO_V11.md`.
+
+**Files changed:** `package.json`, `yarn.lock`, `src/webgpu/UI/Text/` (new), `src/core/UI/Text/`
+(new), `src/core/UI/index.ts`, `src/webgpu/UI/index.ts`, `src/utils/drei-platform.ts`,
+`src/utils/drei-platform-webgpu.ts`, `src/legacy/UI/Text/Text.stories.tsx`,
+`src/legacy/UI/Text/Text.docs.mdx`, `src/core/Portal/Hud/Hud.stories.tsx`,
+`src/core/Staging/Billboard/Billboard.stories.tsx`,
+`src/core/Performance/DetectGPU/DetectGPU.stories.tsx`,
+`src/core/Helpers/useContextBridge/useContextBridge.stories.tsx`, `.storybook/main.mts`,
+`.storybook/textProbe.ts` (new), `.storybook/public/fonts/`, `vite.config.mts`,
+`test/browser/Text.test.tsx` (new), `test/browser/fixtures/` (new),
+`scripts/generate-native-exports.ts`, `component-overrides.json`, `component-status.json`,
+`component-status.generated.ts`, `docs/abstractions/text.mdx`, `devDocs/MIGRATION_V10_TO_V11.md`
+
 #### Requires `@react-three/fiber` 10.0.0-beta.1
 
 The peer range moves from `>=10.0.0-alpha.6` to `>=10.0.0-beta.1`, the version drei is developed and

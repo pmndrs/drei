@@ -1,18 +1,68 @@
 ---
 title: Text
-sourcecode: src/core/Text.tsx
+sourcecode: src/core/UI/Text/Text.tsx
 ---
 
-[![](https://img.shields.io/badge/-storybook-%23ff69b4)](https://drei.vercel.app/?path=/story/abstractions-text--text-st)
+[![](https://img.shields.io/badge/-storybook-%23ff69b4)](https://drei.vercel.app/?path=/story/ui-text--text-st)
 [![](https://img.shields.io/badge/-suspense-brightgreen)](https://r3f.docs.pmnd.rs/api/hooks#useloader)
 
-<Grid cols={4}>
-  <li>
-    <Codesandbox id="yup2o" />
-  </li>
-</Grid>
+Text in the scene, with line wrapping, alignment, anchoring and outlines. Text is suspense-based.
 
-Hi-quality text rendering w/ signed distance fields (SDF) and antialiasing, using [troika-3d-text](https://github.com/protectwise/troika/tree/master/packages/troika-3d-text). All of troikas props are valid! Text is suspense-based!
+```jsx
+<Text font="/fonts/inter.font.glb" color="black" anchorX="center" anchorY="middle">
+  hello world!
+</Text>
+```
+
+There are two implementations with the same prop names, one per renderer:
+
+| Import from                                         | Canvas from                 | Built on                                                           | Fonts                                    |
+| --------------------------------------------------- | --------------------------- | ------------------------------------------------------------------ | ---------------------------------------- |
+| `@react-three/drei` (or `@react-three/drei/webgpu`) | `@react-three/fiber`        | [@pmndrs/glyph](https://github.com/pmndrs/glyph)                   | `.font.glb` baked with `glyph bake`      |
+| `@react-three/drei/legacy`                          | `@react-three/fiber/legacy` | [troika-three-text](https://github.com/protectwise/troika/)        | `.ttf`, `.otf`, `.woff`, loaded directly |
+
+Neither draws on the other's renderer: glyph needs `WebGPURenderer` (its WebGPU or WebGL2 backend),
+troika needs `WebGLRenderer`.
+
+## On WebGPU (`@react-three/drei`)
+
+Bake your fonts ahead of time and pass the `.font.glb`:
+
+```sh
+npx glyph bake --input Inter-Regular.ttf --output public/fonts/inter.font.glb --unicodes U+0020-007E --msdf
+```
+
+`font` also takes a `.ttf` or `.otf` URL, and defaults to Roboto from Google's font CDN. Those are
+baked in a worker in the browser, which takes seconds and does not work in a bundled production
+build (the worker is not bundled; Vite 5.4 and 8.4 builds throw `Worker failed`). `<Text>` warns in
+the console when it does this. `.woff` and `.woff2` are not read.
+
+With Vite 5 to 7, leave glyph out of dependency pre-bundling so that it finds its Wasm file:
+
+```js
+// vite.config.js
+export default { optimizeDeps: { exclude: ['@pmndrs/glyph'] } }
+```
+
+Props: `font`, `color`, `fontSize`, `maxWidth`, `lineHeight`, `letterSpacing`, `textAlign`,
+`anchorX`, `anchorY`, `direction`, `whiteSpace`, `outlineWidth`, `outlineColor`, `outlineOpacity`,
+`outlineOffsetX`, `outlineOffsetY`, `fillOpacity`, `material`, `onSync`, and those of an `Object3D`,
+pointer events included.
+
+What differs from the troika `Text`:
+
+- `anchorX` and `anchorY` take the keywords, not numbers or percentages.
+- `outlineWidth` goes up to 5% of `fontSize`; `outlineOffsetX`/`outlineOffsetY` draw a hard shadow.
+- No `outlineBlur`, `strokeWidth`/`strokeColor`/`strokeOpacity`, `characters`, `clipRect`,
+  `curveRadius`, `depthOffset`, `overflowWrap`, `fontWeight`, `fontStyle`, `sdfGlyphSize`,
+  `glyphGeometryDetail` or `debugSDF`. They are absent from `TextProps` and warn once at runtime.
+- `material` is a glyph text material (`defineTextMaterial` from `@pmndrs/glyph/three`), not a three
+  material given as a child.
+- The ref is glyph's `Text`, an `Object3D` with `measure()`, `glyphs()` and `boundingBox`, not a `Mesh`.
+
+## On WebGL (`@react-three/drei/legacy`)
+
+Hi-quality text rendering w/ signed distance fields (SDF) and antialiasing, using [troika-3d-text](https://github.com/protectwise/troika/tree/master/packages/troika-3d-text). All of troikas props are valid!
 
 ```jsx
 <Text color="black" anchorX="center" anchorY="middle">

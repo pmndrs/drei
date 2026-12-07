@@ -63,4 +63,9 @@ export type { PointsBuffersProps, PointsInstancesProps } from '../webgpu/Geometr
 export { PointMaterial, PointMaterialImpl } from '../webgpu/Materials/PointMaterial'
 export type { PointMaterialProps } from '../webgpu/Materials/PointMaterial'
 
+//* UI --------------------------------
+// @pmndrs/glyph, which draws on WebGPURenderer only
+export { Text } from '../webgpu/UI/Text'
+export type { TextProps } from '../webgpu/UI/Text'
+
 // Add more split components here as needed

@@ -160,8 +160,65 @@ fails to resolve rather than rendering wrongly.
 | `shaderMaterial`     | `@react-three/drei/legacy`                                          | A GLSL `ShaderMaterial` factory. On WebGPU write the material in TSL.                                             |
 | `useBoxProjectedEnv` | `@react-three/drei/legacy`                                          | Patches material GLSL through `onBeforeCompile`, which node materials never call.                                 |
 | `ShadowAlpha`        | `@react-three/drei/legacy`                                          | Patches the depth material's GLSL through `onBeforeCompile`.                                                      |
-| `Text`               | `@react-three/drei/legacy`                                          | Returns for both renderers through `@pmndrs/glyph` (#2658).                                                       |
 | `Splat`              | `@react-three/drei` or `@react-three/drei/external` (not `/legacy`) | GLSL and the WebGL context. On a WebGPU Canvas it throws on mount and says so.                                    |
+
+### `Text` is built on `@pmndrs/glyph` on WebGPU
+
+`Text` from `@react-three/drei` (and `/webgpu`) is a new implementation on
+[@pmndrs/glyph](https://github.com/pmndrs/glyph), for `Canvas` from `@react-three/fiber`. `Text` from
+`@react-three/drei/legacy` is still the troika-three-text one, for `Canvas` from
+`@react-three/fiber/legacy`: glyph does not draw on the classic `WebGLRenderer`, and troika does not
+draw on `WebGPURenderer`. The prop names are the same where both can do the same thing.
+
+```diff
+- import { Text } from '@react-three/drei'            // v10: troika, WebGL
++ import { Text } from '@react-three/drei/legacy'     // v11, WebGL: troika, unchanged
++ import { Text } from '@react-three/drei'            // v11, WebGPU: glyph
+```
+
+Moving a `Text` to WebGPU:
+
+1. **Bake the font.** `npx glyph bake --input MyFont.ttf --output public/fonts/my-font.font.glb --msdf`
+   and pass the `.font.glb` as `font`. A `.ttf`/`.otf` URL, and the default font, are baked in the
+   browser instead: that takes seconds, and its worker is lost in bundled production builds (Vite 5.4
+   and 8.4 builds throw `Worker failed`), so use it while developing only. `.woff`/`.woff2` throw.
+2. **Vite 5 to 7:** add `optimizeDeps: { exclude: ['@pmndrs/glyph'] }`, or the dev server serves
+   `index.html` where glyph asks for its Wasm file.
+3. **Check the props below.** The ones glyph cannot honour are gone from `TextProps` (a type error)
+   and warn once at runtime.
+
+| troika `Text` prop (`/legacy`)                    | glyph `Text` (root, `/webgpu`)                                                                                          |
+| ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `children` (string, number)                       | Same.                                                                                                                   |
+| `children` (a material)                           | **Different.** Ignored with a warning. Use `material`.                                                                  |
+| `color`                                           | Same.                                                                                                                   |
+| `fontSize`                                        | Same (default 1).                                                                                                       |
+| `maxWidth`                                        | Same. Lines break by the Unicode line breaking rules.                                                                   |
+| `lineHeight`                                      | Same: a multiple of `fontSize`, the font's own when not set.                                                            |
+| `letterSpacing`                                   | Same: in ems.                                                                                                           |
+| `textAlign`                                       | Same, `left` and `right` physical in right-to-left text too.                                                            |
+| `direction`                                       | Same (default `auto`).                                                                                                  |
+| `whiteSpace`                                      | Same for `'normal'` and `'nowrap'`.                                                                                     |
+| `anchorX`, `anchorY` (keywords)                   | Same, same defaults (`center`, `middle`).                                                                               |
+| `anchorX`, `anchorY` (number, percentage)         | **Not supported.** Warns and anchors at the centre; offset the text with `position`.                                    |
+| `font` (`.ttf`, `.otf`)                           | **Different.** Baked in the browser: slow, development only.                                                            |
+| `font` (`.woff`)                                  | **Not supported.** Throws. Bake the `.ttf`/`.otf` to a `.font.glb`.                                                     |
+| `font` not set                                    | **Different.** Roboto, like troika, but baked in the browser: slow, development only.                                   |
+| `outlineWidth`, `outlineColor`, `outlineOpacity`  | Same up to 5% of `fontSize` (MSDF fonts only). **Different** beyond: reduced to 5% with a warning.                      |
+| `outlineOffsetX`, `outlineOffsetY`                | **Different.** A hard shadow of the glyphs in `outlineColor`; `outlineWidth` does not widen it.                         |
+| `outlineBlur`                                     | **Not supported.**                                                                                                      |
+| `strokeWidth`, `strokeColor`, `strokeOpacity`     | **Not supported.** `fillOpacity={0}` with an outline draws hollow letters.                                              |
+| `fillOpacity`                                     | Same.                                                                                                                   |
+| `characters`                                      | **Not supported**, not needed: the text suspends until the font is ready.                                               |
+| `clipRect`, `curveRadius`, `depthOffset`          | **Not supported.**                                                                                                      |
+| `overflowWrap`                                    | **Not supported.**                                                                                                      |
+| `fontWeight`, `fontStyle`                         | **Not supported.** Pass the font file of that weight or style.                                                          |
+| `sdfGlyphSize`, `glyphGeometryDetail`, `debugSDF` | **Not supported.** `useMsdf(url, { emSize })` from `@pmndrs/glyph/react` gives a finer atlas; pass the font it returns. |
+| other troika properties (`textIndent`, `lang`, …) | **Not supported**, and not warned about: they were never in `TextProps`.                                                |
+| `material`, `material-*`, `geometry`, shadows     | **Different.** `material` is a glyph text material from `defineTextMaterial`. The text is not a `Mesh`.                 |
+| `onSync`                                          | **Different.** Called with the text object when its layout is known or changes, not after every sync.                   |
+| `ref`                                             | **Different.** glyph's `Text` (`Object3D`: `measure()`, `glyphs()`, `boundingBox`), not troika's `Mesh`.                |
+| `position`, `rotation`, `scale`, pointer events   | Same. Pointer events test the rectangle the text is drawn in, as troika does.                                           |
 
 ---
 

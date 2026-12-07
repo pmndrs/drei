@@ -31,6 +31,7 @@ const NATIVE_EXCLUSIONS: Record<string, string> = {
   Html: 'requires DOM which is not available on React Native',
   Inspector: 'requires the browser-only Three inspector UI',
   useInspectorControls: 'requires the browser-only Three inspector UI',
+  Text: 'requires Wasm and Web Workers loaded by URL (@pmndrs/glyph), not available on React Native',
 
   // Controls requiring DOM pointer/keyboard events
   ArcballControls: 'requires DOM pointer events not available on React Native',

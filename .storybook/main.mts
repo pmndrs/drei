@@ -92,6 +92,10 @@ const config: StorybookConfig = {
         __MEDIAPIPE_TASKS_VISION_VERSION__: JSON.stringify(mediapipeVersion),
         __DREI_RENDERER__: JSON.stringify(rendererBuild),
       },
+      // @pmndrs/glyph (Text on WebGPU) finds its Wasm and workers next to its own files with
+      // new URL(..., import.meta.url), which a pre-bundled copy in node_modules/.vite cannot do.
+      // Its CommonJS dependencies still have to go through the pre-bundler.
+      optimizeDeps: { exclude: ['@pmndrs/glyph'], include: ['ajv', 'gltf-validator'] },
       resolve: {
         alias: {
           // Storybook-specific aliases

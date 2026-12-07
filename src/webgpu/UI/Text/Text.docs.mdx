@@ -1,0 +1,122 @@
+---
+title: Text
+sourcecode: src/webgpu/UI/Text/Text.tsx
+---
+
+{/* AUTO:badges */}
+
+Text with Unicode shaping, line wrapping and MSDF rendering, on [@pmndrs/glyph](https://github.com/pmndrs/glyph).
+This is the `Text` of `@react-three/drei` and `@react-three/drei/webgpu`, for `Canvas` from
+`@react-three/fiber` (`WebGPURenderer`, on its WebGPU or WebGL2 backend). With `Canvas` from
+`@react-three/fiber/legacy`, import `Text` from `@react-three/drei/legacy`: that one is built on
+troika-three-text, because glyph does not draw on the classic `WebGLRenderer`.
+
+```jsx
+<Text font="/fonts/inter.font.glb" color="black" anchorX="center" anchorY="middle">
+  hello world!
+</Text>
+```
+
+Text suspends while its font loads.
+
+## Fonts
+
+Bake your fonts ahead of time and pass the `.font.glb`:
+
+```sh
+npx glyph bake --input Inter-Regular.ttf --output public/fonts/inter.font.glb --unicodes U+0020-007E --msdf
+```
+
+A baked font is ready as soon as it is fetched and needs no configuration in any bundler. An MSDF
+atlas of Basic Latin at glyph's default settings is about 2 MB (0.5 MB gzipped); `--unicodes` keeps
+it to the characters you use.
+
+`font` also takes the URL of a `.ttf` or `.otf` file, and without `font` the text uses Roboto from
+Google's font CDN. glyph then bakes the font in a worker in the browser. Treat that as a development
+convenience:
+
+- it takes seconds before the text appears (2.5 s for Roboto's Latin subset on the machine this was
+  measured on), on every visit unless the font's HTTP response is cacheable;
+- the worker is loaded from glyph's own package files, and bundlers do not carry it into a production
+  build. With Vite 5.4 and 8.4 the built app throws `Worker failed` and the text never appears.
+
+`<Text>` warns once in the console whenever it bakes a font in the browser. `.woff` and `.woff2` files
+are not read at all, and `<Text>` throws for them.
+
+To pick the rendering technique yourself, load the font with glyph's hooks and pass the result:
+
+```jsx
+import { useSlug } from '@pmndrs/glyph/react'
+
+function Label() {
+  // Slug draws the outlines themselves: sharp at any size, but no outline or shadow
+  const font = useSlug('/fonts/inter.font.glb')
+  return <Text font={font}>hello world!</Text>
+}
+```
+
+## Bundlers
+
+glyph loads its Wasm text shaper (1.3 MB, 0.5 MB gzipped) from a file next to its own modules.
+
+- **Vite 8**: nothing to configure.
+- **Vite 5 to 7**: leave glyph out of dependency pre-bundling, or the dev server answers the Wasm
+  request with `index.html`:
+
+  ```js
+  // vite.config.js
+  export default { optimizeDeps: { exclude: ['@pmndrs/glyph'] } }
+  ```
+
+- **esbuild** leaves `new URL('…/text-shaper.wasm', import.meta.url)` as it is: copy
+  `node_modules/@pmndrs/glyph/dist/text-shaper.wasm` to where that resolves from your bundle.
+
+## Props
+
+{/* AUTO:props */}
+
+`<Text>` also takes the props of an `Object3D` (`position`, `rotation`, `scale`, `visible`,
+`renderOrder`, …) and pointer events, which test the rectangle the text is drawn in.
+
+The ref is glyph's `Text` object: an `Object3D`, not a `Mesh`. It has `measure()` (width, height,
+baselines, line count), `glyphs()` and `boundingBox`, and no `geometry` or `material`.
+
+## Differences from the troika `Text`
+
+The prop names are those of the WebGL `Text` wherever glyph can do the same thing. A prop glyph
+cannot honour is missing from `TextProps`, so TypeScript reports it, and warns once at runtime.
+
+| Prop                                                  | On WebGPU                                                                                                                                              |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `children`                                            | Strings and numbers, as before. A material as a child is ignored with a warning: use `material`.                                                       |
+| `color`, `fontSize`, `fillOpacity`                    | Same.                                                                                                                                                  |
+| `maxWidth`, `lineHeight`, `letterSpacing`             | Same units: local units, multiples of `fontSize`, ems. Lines break by the Unicode line breaking rules.                                                 |
+| `textAlign`, `direction`                              | Same. `left` and `right` stay physical in right-to-left text.                                                                                          |
+| `whiteSpace`                                          | `'normal'` and `'nowrap'`.                                                                                                                             |
+| `anchorX`, `anchorY`                                  | The keywords, with the same defaults (`center`, `middle`). Numbers and percentages are not supported.                                                  |
+| `font`                                                | A `.font.glb`, a `.ttf`/`.otf` (baked in the browser, see above) or a glyph font. Not `.woff`/`.woff2`.                                                |
+| `outlineWidth`, `outlineColor`, `outlineOpacity`      | Same, up to 5% of `fontSize` with a font given by URL: an MSDF atlas has no distances further out. Wider is reduced to that, with a warning.           |
+| `outlineOffsetX`, `outlineOffsetY`                    | A hard shadow of the glyphs in `outlineColor`, not an offset outline: `outlineWidth` does not widen it.                                                |
+| `outlineBlur`                                         | Not supported: outlines and shadows have hard edges.                                                                                                   |
+| `strokeWidth`, `strokeColor`, `strokeOpacity`         | Not supported. `fillOpacity={0}` with an outline draws hollow letters.                                                                                 |
+| `characters`                                          | Not supported, and not needed: the text suspends until the whole font is ready.                                                                        |
+| `clipRect`, `curveRadius`, `depthOffset`              | Not supported.                                                                                                                                         |
+| `overflowWrap`                                        | Not supported.                                                                                                                                         |
+| `fontWeight`, `fontStyle`                             | Not supported: pass the font file of that weight or style.                                                                                             |
+| `sdfGlyphSize`, `glyphGeometryDetail`, `debugSDF`     | Not supported. For a finer atlas, `useMsdf(url, { emSize })` and pass the font.                                                                        |
+| `material`                                            | A glyph text material from `defineTextMaterial` (`@pmndrs/glyph/three`), which starts from glyph's node material. Not a three material.                |
+| `onSync`                                              | Called with the text object when its layout is known and when it changes. troika calls it after every sync.                                            |
+| `ref`                                                 | glyph's `Text`, an `Object3D`. troika's is a `Mesh`.                                                                                                   |
+
+```jsx
+import { defineTextMaterial } from '@pmndrs/glyph/three'
+import { DoubleSide } from 'three/webgpu'
+
+const material = defineTextMaterial((context) => {
+  const material = context.createDefaultMaterial()
+  material.side = DoubleSide
+  return material
+})
+
+<Text font="/fonts/inter.font.glb" material={material}>hello world!</Text>
+```

@@ -4,9 +4,11 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup } from '@sb/Setup'
 import { PlatformSwitch } from '@sb/components/PlatformSwitch'
+import { createTextProbe } from '@sb/textProbe'
 
 import { Billboard, Plane, Box, Cone, OrbitControls } from 'drei'
 import { Text as LegacyText } from '../../../legacy/UI/Text/Text'
+import { Text as WebGPUText } from '../../../webgpu/UI/Text/Text'
 import { ComponentProps } from 'react'
 
 export default {
@@ -85,17 +87,39 @@ export const BillboardSt1 = {
   },
 } satisfies Story
 
+// Baked ahead of time (.storybook/public/fonts), so the label is there on the first frames
+const INTER_BAKED = '/fonts/inter-latin.font.glb'
+// Keeps the story's test alive until the label is laid out and drawn
+const label = createTextProbe()
+
 function BillboardScene2(props: ComponentProps<typeof Billboard>) {
   return (
     <>
       <Billboard {...props} position={[0.5, 2.05, 0.5]}>
         <PlatformSwitch
           legacy={
-            <LegacyText fontSize={1} outlineWidth={'5%'} outlineColor="#000000" outlineOpacity={1}>
+            <LegacyText
+              fontSize={1}
+              outlineWidth={'5%'}
+              outlineColor="#000000"
+              outlineOpacity={1}
+              onSync={label.onSync}
+            >
               box
             </LegacyText>
           }
-          webgpu={/* Text is unavailable on WebGPU until the @pmndrs/glyph migration; see #2658 */ null}
+          webgpu={
+            <WebGPUText
+              font={INTER_BAKED}
+              fontSize={1}
+              outlineWidth={'5%'}
+              outlineColor="#000000"
+              outlineOpacity={1}
+              onSync={label.onSync}
+            >
+              box
+            </WebGPUText>
+          }
         />
       </Billboard>
       <Box position={[0.5, 1, 0.5]}>
@@ -105,11 +129,28 @@ function BillboardScene2(props: ComponentProps<typeof Billboard>) {
         <Billboard {...props} position={[0, 1.05, 0]}>
           <PlatformSwitch
             legacy={
-              <LegacyText fontSize={1} outlineWidth={'5%'} outlineColor="#000000" outlineOpacity={1}>
+              <LegacyText
+                fontSize={1}
+                outlineWidth={'5%'}
+                outlineColor="#000000"
+                outlineOpacity={1}
+                onSync={label.onSync}
+              >
                 cone
               </LegacyText>
             }
-            webgpu={/* Text is unavailable on WebGPU until the @pmndrs/glyph migration; see #2658 */ null}
+            webgpu={
+              <WebGPUText
+                font={INTER_BAKED}
+                fontSize={1}
+                outlineWidth={'5%'}
+                outlineColor="#000000"
+                outlineOpacity={1}
+                onSync={label.onSync}
+              >
+                cone
+              </WebGPUText>
+            }
           />
         </Billboard>
         <Cone>
@@ -128,6 +169,8 @@ function BillboardScene2(props: ComponentProps<typeof Billboard>) {
 
 export const BillboardTextStory = {
   render: (args) => <BillboardScene2 {...args} />,
+  beforeEach: () => label.reset(),
+  play: () => label.ready(),
   name: 'Text',
   parameters: {
     docs: {

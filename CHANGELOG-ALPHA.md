@@ -32,7 +32,7 @@ Vite 5 to 7 need `optimizeDeps: { exclude: ['@pmndrs/glyph'] }` for glyph to fin
 
 drei now depends on `@pmndrs/glyph`, pinned to `0.2.0-canary-fed7a9ec-20261206`: 0.1.0 declares
 `react <19.3` and fails `npm install` next to React 19.3. It adds about 25 MB to `node_modules`
-and, for apps that import `Text` from the root entry, 547 kB of minified JavaScript (160 kB gzipped)
+and, for apps that import `Text` from the root entry, 554 kB of minified JavaScript (163 kB gzipped)
 plus a 1.3 MB Wasm file (0.5 MB gzipped). Both are loaded when the first text mounts: drei imports
 glyph dynamically, so a bundler puts it in a chunk of its own, and apps that do not import `Text`
 bundle none of it. `Text` is left out of `/native`.

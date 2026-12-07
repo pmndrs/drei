@@ -48,6 +48,10 @@ export type { LineProps } from '../webgpu/Geometry/Line'
 export { Segments, Segment, SegmentObject } from '../webgpu/Geometry/Segments'
 export type { SegmentsProps, SegmentProps } from '../webgpu/Geometry/Segments'
 
+//* Modifiers --------------------------------
+// three's TSL Flow behind the GLSL Flow's { value } uniforms
+export { CurveModifierFlow } from '../webgpu/Geometry/CurveModifier/CurveModifierFlow'
+
 //* Effects --------------------------------
 export { Trail, useTrail } from '../webgpu/Effects/Trail'
 export type { TrailProps } from '../webgpu/Effects/Trail'

@@ -1,209 +1,204 @@
 import * as React from 'react'
 import { DoubleSide, Vector3 } from 'three'
+import { DoubleSide as NodeDoubleSide } from 'three/webgpu'
 import { Meta, StoryObj } from '@storybook/react-vite'
+import { defineTextMaterial } from '@pmndrs/glyph/three'
 
 import { Setup } from '@sb/Setup'
 import { useTurntable } from '@sb/useTurntable'
+import { PlatformSwitch } from '@sb/components/PlatformSwitch'
+import { createTextProbe } from '@sb/textProbe'
 
 import { Text as LegacyText } from './Text'
+import { Text as WebGPUText } from '../../../webgpu/UI/Text/Text'
+
+// The same stories on both renderers: troika's Text on the WebGL Canvas, glyph's on the WebGPU
+// one. Each is imported from its own tree, so the story does not depend on which alias set the
+// Storybook build uses. Where glyph cannot do what troika does, `webgpu` says what it draws instead.
+
+type LegacyProps = React.ComponentProps<typeof LegacyText>
+type WebGPUProps = React.ComponentProps<typeof WebGPUText>
+type StoryProps = Partial<LegacyProps> & {
+  /** Props for the WebGPU Text where they differ from the troika ones. */
+  webgpu?: Partial<WebGPUProps>
+}
+
+// Keeps a story's test alive until its text is laid out and drawn
+const probe = createTextProbe()
 
 export default {
   title: 'UI/Text',
-  tags: ['legacyOnly'],
-  component: LegacyText,
+  component: LegacyText as React.ComponentType<StoryProps>,
+  beforeEach: () => probe.reset(),
+  play: () => probe.ready(),
   decorators: [
     (Story, context) => (
-      <Setup
-        renderer={context.globals.renderer}
-        limitedTo="legacy"
-        controls={false}
-        cameraPosition={new Vector3(0, 0, 200)}
-      >
+      <Setup renderer={context.globals.renderer} controls={false} cameraPosition={new Vector3(0, 0, 200)}>
         <Story />
       </Setup>
     ),
   ],
-} satisfies Meta<typeof LegacyText>
+} satisfies Meta<React.ComponentType<StoryProps>>
 
-type Story = StoryObj<typeof LegacyText>
+type Story = StoryObj<StoryProps>
 
 const LOREM_TEXT =
   'LOREM IPSUM DOLOR SIT AMET, CONSECTETUR ADIPISCING ELIT, SED DO EIUSMOD TEMPOR INCIDIDUNT UT LABORE ET DOLORE MAGNA ALIQUA. UT ENIM AD MINIM VENIAM, QUIS NOSTRUD EXERCITATION ULLAMCO LABORIS NISI UT ALIQUIP EX EA COMMODO CONSEQUAT. DUIS AUTE IRURE DOLOR IN REPREHENDERIT IN VOLUPTATE VELIT ESSE CILLUM DOLORE EU FUGIAT NULLA PARIATUR. EXCEPTEUR SINT OCCAECAT CUPIDATAT NON PROIDENT, SUNT IN CULPA QUI OFFICIA DESERUNT MOLLIT ANIM ID EST LABORUM.'
 
+const RTL_TEXT =
+  'إن عدة الشهور عند الله اثنا عشر شهرا في كتاب الله يوم خلق السماوات والارض SOME LATIN TEXT HERE منها أربعة حرم ذلك الدين القيم فلا تظلموا فيهن أنفسكم وقاتلوا المشركين كافة كما يقاتلونكم كافة واعلموا أن الله مع المتقين'
+
+const RALEWAY = 'https://fonts.gstatic.com/s/raleway/v14/1Ptrg8zYS_SKggPNwK4vaqI.woff'
+const SCHEHERAZADE = 'https://fonts.gstatic.com/s/scheherazade/v20/YA9Ur0yF4ETZN60keViq1kQgtA.woff'
+
+// troika loads .woff files and builds its distance fields as it goes. glyph takes .ttf and .otf,
+// which it bakes in a worker, or fonts baked ahead of time, which is what the stories use
+// (.storybook/public/fonts): they are there on the first frames.
+const INTER_BAKED = '/fonts/inter-latin.font.glb'
+const SCHEHERAZADE_BAKED = '/fonts/scheherazade-rtl-story.font.glb'
+
+// The props both implementations take with the same meaning
+const shared = {
+  color: '#EC2D2D',
+  fontSize: 12,
+  maxWidth: 200,
+  lineHeight: 1,
+  letterSpacing: 0.02,
+  textAlign: 'left',
+  font: RALEWAY,
+  anchorX: 'center',
+  anchorY: 'middle',
+} as const
+
 //
 
-function TextScene(props: React.ComponentProps<typeof LegacyText>) {
-  const ref = useTurntable()
+function TextScene({ text = LOREM_TEXT, webgpu, ...props }: StoryProps & { text?: string }) {
+  // One ref for either implementation: troika's Mesh or glyph's Text object
+  const ref = useTurntable<any>()
 
   return (
-    <LegacyText ref={ref} {...props}>
-      {LOREM_TEXT}
-    </LegacyText>
+    <PlatformSwitch
+      legacy={
+        <LegacyText ref={ref} {...props} onSync={probe.onSync}>
+          {text}
+        </LegacyText>
+      }
+      webgpu={
+        <WebGPUText ref={ref} {...(props as WebGPUProps)} font={INTER_BAKED} {...webgpu} onSync={probe.onSync}>
+          {text}
+        </WebGPUText>
+      }
+    />
   )
 }
 
 export const TextSt = {
-  args: {
-    color: '#EC2D2D',
-    fontSize: 12,
-    maxWidth: 200,
-    lineHeight: 1,
-    letterSpacing: 0.02,
-    textAlign: 'left',
-    font: 'https://fonts.gstatic.com/s/raleway/v14/1Ptrg8zYS_SKggPNwK4vaqI.woff',
-    anchorX: 'center',
-    anchorY: 'middle',
-  },
+  args: { ...shared },
   render: (args) => <TextScene {...args} />,
   name: 'Default',
 } satisfies Story
 
 //
 
-function TextOutlineScene(props: React.ComponentProps<typeof LegacyText>) {
-  const ref = useTurntable()
-
-  return (
-    <LegacyText ref={ref} {...props}>
-      {LOREM_TEXT}
-    </LegacyText>
-  )
-}
-
 export const TextOutlineSt = {
   args: {
-    color: '#EC2D2D',
-    fontSize: 12,
-    maxWidth: 200,
-    lineHeight: 1,
-    letterSpacing: 0.02,
-    textAlign: 'left',
-    font: 'https://fonts.gstatic.com/s/raleway/v14/1Ptrg8zYS_SKggPNwK4vaqI.woff',
-    anchorX: 'center',
-    anchorY: 'middle',
+    ...shared,
     outlineWidth: 2,
     outlineColor: '#ffffff',
   },
-  render: (args) => <TextOutlineScene {...args} />,
+  render: (args) => <TextScene {...args} />,
   name: 'Outline',
 } satisfies Story
 
 //
 
-function TextStrokeScene(props: React.ComponentProps<typeof LegacyText>) {
-  const ref = useTurntable()
-
-  return (
-    <LegacyText ref={ref} {...props}>
-      {LOREM_TEXT}
-    </LegacyText>
-  )
-}
-
+// troika strokes the inside of the glyphs. glyph has no stroke: the nearest it draws is an
+// outline around glyphs whose fill is transparent.
 export const TextStrokeSt = {
   args: {
-    fontSize: 12,
-    maxWidth: 200,
-    lineHeight: 1,
-    letterSpacing: 0.02,
-    textAlign: 'left',
-    font: 'https://fonts.gstatic.com/s/raleway/v14/1Ptrg8zYS_SKggPNwK4vaqI.woff',
-    anchorX: 'center',
-    anchorY: 'middle',
+    ...shared,
+    color: undefined,
     fillOpacity: 0,
     strokeWidth: '2.5%',
     strokeColor: '#ffffff',
+    webgpu: { strokeWidth: undefined, strokeColor: undefined, outlineWidth: '2.5%', outlineColor: '#ffffff' } as object,
   },
-  render: (args) => <TextStrokeScene {...args} />,
+  render: (args) => <TextScene {...args} />,
   name: 'Transparent with stroke',
 } satisfies Story
 
 //
 
-function TextShadowScene(props: React.ComponentProps<typeof LegacyText>) {
-  const ref = useTurntable()
-
-  return (
-    <LegacyText ref={ref} {...props}>
-      {LOREM_TEXT}
-    </LegacyText>
-  )
-}
-
+// troika blurs the offset outline into a soft shadow. glyph's shadow has a hard edge.
 export const TextShadowSt = {
   args: {
-    color: '#EC2D2D',
-    fontSize: 12,
-    maxWidth: 200,
-    lineHeight: 1,
-    letterSpacing: 0.02,
-    textAlign: 'left',
-    font: 'https://fonts.gstatic.com/s/raleway/v14/1Ptrg8zYS_SKggPNwK4vaqI.woff',
-    anchorX: 'center',
-    anchorY: 'middle',
+    ...shared,
     outlineOffsetX: '10%',
     outlineOffsetY: '10%',
     outlineBlur: '30%',
     outlineOpacity: 0.3,
     outlineColor: '#EC2D2D',
+    webgpu: { outlineBlur: undefined } as object,
   },
-  render: (args) => <TextShadowScene {...args} />,
+  render: (args) => <TextScene {...args} />,
   name: 'Text Shadow',
 } satisfies Story
 
 //
 
-function TextRtlScene(props: React.ComponentProps<typeof LegacyText>) {
-  const ref = useTurntable()
-
-  const rtlText =
-    'إن عدة الشهور عند الله اثنا عشر شهرا في كتاب الله يوم خلق السماوات والارض SOME LATIN TEXT HERE منها أربعة حرم ذلك الدين القيم فلا تظلموا فيهن أنفسكم وقاتلوا المشركين كافة كما يقاتلونكم كافة واعلموا أن الله مع المتقين'
-
-  return (
-    <LegacyText ref={ref} {...props}>
-      {rtlText}
-    </LegacyText>
-  )
-}
-
 export const TextRtl = {
   args: {
-    color: '#EC2D2D',
-    fontSize: 12,
-    maxWidth: 200,
-    lineHeight: 1,
-    letterSpacing: 0.02,
+    ...shared,
     textAlign: 'right',
     direction: 'auto',
-    font: 'https://fonts.gstatic.com/s/scheherazade/v20/YA9Ur0yF4ETZN60keViq1kQgtA.woff',
-    anchorX: 'center',
-    anchorY: 'middle',
+    font: SCHEHERAZADE,
+    webgpu: { font: SCHEHERAZADE_BAKED },
   },
-  render: (args) => <TextRtlScene {...args} />,
+  render: (args) => <TextScene {...args} text={RTL_TEXT} />,
   name: 'Text Rtl',
 } satisfies Story
 
 //
 
+// troika derives its material from any three material given as a child. glyph takes a factory
+// that starts from its own node material.
 function CustomMaterialTextScene({ color, opacity }: { color: string; opacity: number }) {
-  const ref = useTurntable()
+  // One ref for either implementation: troika's Mesh or glyph's Text object
+  const ref = useTurntable<any>()
+  const { color: _, ...textProps } = shared
 
-  const textProps = {
-    fontSize: 12,
-    maxWidth: 200,
-    lineHeight: 1,
-    letterSpacing: 0.02,
-    textAlign: 'left' as const,
-    font: 'https://fonts.gstatic.com/s/raleway/v14/1Ptrg8zYS_SKggPNwK4vaqI.woff',
-    anchorX: 'center' as const,
-    anchorY: 'middle' as const,
-  }
+  const material = React.useMemo(
+    () =>
+      defineTextMaterial((context) => {
+        const material = context.createDefaultMaterial()
+        material.side = NodeDoubleSide
+        return material
+      }),
+    []
+  )
 
   return (
-    <LegacyText ref={ref} {...textProps}>
-      <meshBasicMaterial side={DoubleSide} color={color} transparent opacity={opacity} />
-      {LOREM_TEXT}
-    </LegacyText>
+    <PlatformSwitch
+      legacy={
+        <LegacyText ref={ref} {...textProps} onSync={probe.onSync}>
+          <meshBasicMaterial side={DoubleSide} color={color} transparent opacity={opacity} />
+          {LOREM_TEXT}
+        </LegacyText>
+      }
+      webgpu={
+        <WebGPUText
+          ref={ref}
+          {...textProps}
+          font={INTER_BAKED}
+          color={color}
+          fillOpacity={opacity}
+          material={material}
+          onSync={probe.onSync}
+        >
+          {LOREM_TEXT}
+        </WebGPUText>
+      }
+    />
   )
 }
 

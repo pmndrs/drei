@@ -4,9 +4,11 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup } from '@sb/Setup'
 import { PlatformSwitch } from '@sb/components/PlatformSwitch'
+import { createTextProbe } from '@sb/textProbe'
 
 import { DetectGPU } from 'drei'
 import { Text as LegacyText } from '../../../legacy/UI/Text/Text'
+import { Text as WebGPUText } from '../../../webgpu/UI/Text/Text'
 
 export default {
   title: 'Performance/DetectGPU',
@@ -22,6 +24,11 @@ export default {
 
 type Story = StoryObj<typeof DetectGPU>
 
+// Baked ahead of time (.storybook/public/fonts), so the label is there on the first frames
+const INTER_BAKED = '/fonts/inter-latin.font.glb'
+// Keeps the story's test alive until the label is laid out and drawn
+const label = createTextProbe()
+
 function DetectGPUScene(props: React.ComponentProps<typeof DetectGPU>) {
   return (
     <DetectGPU {...props}>
@@ -29,8 +36,16 @@ function DetectGPUScene(props: React.ComponentProps<typeof DetectGPU>) {
         const info = `| device ${device} fps ${fps} | gpu ${gpu} isMobile ${isMobile?.toString()} | Tier ${tier.toString()} Type ${type} |`
         return (
           <PlatformSwitch
-            legacy={<LegacyText maxWidth={200}>{info}</LegacyText>}
-            webgpu={/* Text is unavailable on WebGPU until the @pmndrs/glyph migration; see #2658 */ null}
+            legacy={
+              <LegacyText maxWidth={200} onSync={label.onSync}>
+                {info}
+              </LegacyText>
+            }
+            webgpu={
+              <WebGPUText font={INTER_BAKED} maxWidth={200} onSync={label.onSync}>
+                {info}
+              </WebGPUText>
+            }
           />
         )
       }}
@@ -40,5 +55,7 @@ function DetectGPUScene(props: React.ComponentProps<typeof DetectGPU>) {
 
 export const DetectGPUSt = {
   render: (args) => <DetectGPUScene {...args} />,
+  beforeEach: () => label.reset(),
+  play: () => label.ready(),
   name: 'Default',
 } satisfies Story

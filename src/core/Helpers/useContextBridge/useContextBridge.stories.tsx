@@ -4,7 +4,9 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { OrbitControls, Box, useContextBridge } from 'drei'
 import { PlatformSwitch } from '@sb/components/PlatformSwitch'
+import { createTextProbe } from '@sb/textProbe'
 import { Text as LegacyText } from '../../../legacy/UI/Text/Text'
+import { Text as WebGPUText } from '../../../webgpu/UI/Text/Text'
 
 function ContextBridge({
   contexts,
@@ -30,6 +32,11 @@ type GreetingContext = {
 
 const ThemeContext = React.createContext<ThemeContext>(null!)
 const GreetingContext = React.createContext<GreetingContext>(null!)
+
+// Baked ahead of time (.storybook/public/fonts), so the label is there on the first frames
+const INTER_BAKED = '/fonts/inter-latin.font.glb'
+// Keeps the story's test alive until the label is laid out and drawn
+const label = createTextProbe()
 
 function Scene() {
   // we can now use the context within the canvas via the regular hook
@@ -59,11 +66,15 @@ function Scene() {
       <React.Suspense fallback={null}>
         <PlatformSwitch
           legacy={
-            <LegacyText fontSize={0.3} position-z={2}>
+            <LegacyText fontSize={0.3} position-z={2} onSync={label.onSync}>
               {greeting.name ? `Hello ${greeting.name}!` : 'Click a color'}
             </LegacyText>
           }
-          webgpu={/* Text is unavailable on WebGPU until the @pmndrs/glyph migration; see #2658 */ null}
+          webgpu={
+            <WebGPUText font={INTER_BAKED} fontSize={0.3} position-z={2} onSync={label.onSync}>
+              {greeting.name ? `Hello ${greeting.name}!` : 'Click a color'}
+            </WebGPUText>
+          }
         />
       </React.Suspense>
     </>
@@ -98,5 +109,7 @@ function UseContextBridgeStory() {
 
 export const UseContextBridgeSt = {
   render: () => <UseContextBridgeStory />,
+  beforeEach: () => label.reset(),
+  play: () => label.ready(),
   name: 'Default',
 } satisfies Story

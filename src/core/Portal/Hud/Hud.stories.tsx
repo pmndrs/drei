@@ -7,9 +7,11 @@ import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup } from '@sb/Setup'
 import { PlatformSwitch } from '@sb/components/PlatformSwitch'
+import { createTextProbe } from '@sb/textProbe'
 
 import { Hud, OrbitControls, PerspectiveCamera } from 'drei'
 import { Text as LegacyText } from '../../../legacy/UI/Text/Text'
+import { Text as WebGPUText } from '../../../webgpu/UI/Text/Text'
 
 export default {
   title: 'Portals/Hud',
@@ -24,6 +26,11 @@ export default {
 } satisfies Meta<typeof Hud>
 
 type Story = StoryObj<typeof Hud>
+
+// Baked ahead of time (.storybook/public/fonts), so the label is there on the first frames
+const INTER_BAKED = '/fonts/inter-latin.font.glb'
+// Keeps the story's test alive until the label is laid out and drawn
+const label = createTextProbe()
 
 //* Helper Components ==============================
 
@@ -129,11 +136,30 @@ function HudScene(props: React.ComponentProps<typeof Hud>) {
         {/* Status text */}
         <PlatformSwitch
           legacy={
-            <LegacyText position={[0, -1.5, 0]} fontSize={0.12} color="#00ff88" anchorX="center" anchorY="middle">
+            <LegacyText
+              position={[0, -1.5, 0]}
+              fontSize={0.12}
+              color="#00ff88"
+              anchorX="center"
+              anchorY="middle"
+              onSync={label.onSync}
+            >
               HUD OVERLAY - ISOLATED SCENE
             </LegacyText>
           }
-          webgpu={/* Text is unavailable on WebGPU until the @pmndrs/glyph migration; see #2658 */ null}
+          webgpu={
+            <WebGPUText
+              font={INTER_BAKED}
+              position={[0, -1.5, 0]}
+              fontSize={0.12}
+              color="#00ff88"
+              anchorX="center"
+              anchorY="middle"
+              onSync={label.onSync}
+            >
+              HUD OVERLAY - ISOLATED SCENE
+            </WebGPUText>
+          }
         />
       </Hud>
     </>
@@ -150,5 +176,7 @@ export const HudSt = {
     renderPriority: { control: { type: 'range', min: 1, max: 10, step: 1 } },
   },
   render: (args) => <HudScene {...args} />,
+  beforeEach: () => label.reset(),
+  play: () => label.ready(),
   name: 'Default',
 } satisfies Story

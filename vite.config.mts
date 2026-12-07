@@ -42,7 +42,13 @@ export default defineConfig({
               // Headless Chromium has no camera, so getUserMedia rejects with NotSupportedError and
               // the WebcamVideoTexture story fails the run with an unhandled error. Chromium's fake
               // capture device gives it a real stream to draw instead.
-              launchOptions: { args: ['--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] },
+              launchOptions: {
+                args: [
+                  '--use-fake-device-for-media-stream',
+                  '--use-fake-ui-for-media-stream',
+                  ...(process.env.DREI_WEBGPU_FLAGS ? process.env.DREI_WEBGPU_FLAGS.split(' ') : []),
+                ],
+              },
             }),
             instances: [
               {
@@ -91,7 +97,14 @@ export default defineConfig({
             screenshotFailures: false,
             provider: playwright({
               // Software WebGL so the tests run without a GPU.
-              launchOptions: { args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] },
+              launchOptions: {
+                args: [
+                  '--use-gl=angle',
+                  '--use-angle=swiftshader',
+                  '--enable-unsafe-swiftshader',
+                  ...(process.env.DREI_WEBGPU_FLAGS ? process.env.DREI_WEBGPU_FLAGS.split(' ') : []),
+                ],
+              },
             }),
             instances: [
               {

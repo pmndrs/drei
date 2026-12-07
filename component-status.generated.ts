@@ -149,7 +149,7 @@ export const componentStatus: Record<string, ComponentStatus> = {
   "Stats": {"name":"Stats","category":"Performance","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "StatsGl": {"name":"StatsGl","category":"Performance","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "Svg": {"name":"Svg","category":"Helpers","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
-  "Text": {"name":"Text","category":"UI","classification":"todo","rendererSupport":"legacy-only","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":true,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":true,"assignee":"agent-ok","reason":"Depended on a vendored troika fork that could not be published. Returns via @pmndrs/glyph, which covers both renderers. Tracked in #2658."},
+  "Text": {"name":"Text","category":"UI","classification":"agnostic","rendererSupport":"universal","story":true,"test":true,"testAsserts":true,"docs":true,"legacy":true,"webgpu":true,"webgpuStory":true,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":true,"assignee":null,"reason":null},
   "Text3D": {"name":"Text3D","category":"Geometry","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":true,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "TrackballControls": {"name":"TrackballControls","category":"Controls","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "Trail": {"name":"Trail","category":"Effects","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":true,"webgpu":true,"webgpuStory":true,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
@@ -182,20 +182,20 @@ export const componentStatus: Record<string, ComponentStatus> = {
 
 export const componentStatusTotals = {
   "components": 145,
-  "agnostic": 110,
+  "agnostic": 111,
   "implemented": 27,
-  "todo": 1,
+  "todo": 0,
   "wontPort": 7,
   "withStory": 109,
-  "webgpuImplemented": 32,
-  "webgpuWithStory": 16,
-  "webgpuExercised": 31,
+  "webgpuImplemented": 33,
+  "webgpuWithStory": 17,
+  "webgpuExercised": 32,
   "webgpuCopies": 0,
   "agnosticButNot": 0,
-  "withTestFile": 56,
-  "withRealTest": 3,
+  "withTestFile": 57,
+  "withRealTest": 4,
   "withDocs": 49,
-  "agentOk": 1,
+  "agentOk": 0,
   "humanOnly": 0
 } as const
 

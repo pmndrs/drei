@@ -69,4 +69,9 @@ export type { PointsBuffersProps, PointsInstancesProps } from '../legacy/Geometr
 export { PointMaterial, PointMaterialImpl } from '../legacy/Materials/PointMaterial'
 export type { PointMaterialProps } from '../legacy/Materials/PointMaterial'
 
+//* UI --------------------------------
+// troika-three-text, a GLSL ShaderMaterial
+export { Text } from '../legacy/UI/Text'
+export type { TextProps } from '../legacy/UI/Text'
+
 // Add more split components here as needed

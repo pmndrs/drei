@@ -191,7 +191,7 @@ yarn add @react-three/drei@11
 
 #### If you're using WebGPU (the default):
 
-`Canvas` from `@react-three/fiber` renders with WebGPU (R3F 10.0.0-alpha.6+), and drei's root entry is built for it.
+`Canvas` from `@react-three/fiber` renders with WebGPU (R3F 10.0.0-beta.1+), and drei's root entry is built for it.
 
 ```tsx
 import { Canvas } from '@react-three/fiber'

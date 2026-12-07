@@ -6,6 +6,14 @@ This changelog tracks changes made during the v11 alpha development cycle.
 
 ### Breaking Changes
 
+#### Requires `@react-three/fiber` 10.0.0-beta.1
+
+The peer range moves from `>=10.0.0-alpha.6` to `>=10.0.0-beta.1`, the version drei is developed and
+tested against. r3f beta.1 removed the deprecated `@react-three/fiber/webgpu` entry; drei does not
+import it. Install both betas together: `npm install @react-three/drei@beta @react-three/fiber@beta`.
+
+**Files changed:** `package.json`, `README.md`, `devDocs/MIGRATION_V10_TO_V11.md`
+
 #### Requires `@react-three/fiber` 10.0.0-alpha.6; the root entry is WebGPU (#2878)
 
 r3f alpha.6 makes `Canvas` from `@react-three/fiber` render with `WebGPURenderer` and moves
@@ -238,6 +246,15 @@ materials, so it is in core and works on both renderers; no dependency is added.
 `examples/src/demos/componentRegistry.tsx`, `component-status.json`, `component-status.generated.ts`
 
 ### Internal
+
+#### Story and browser tests can run on a real WebGPU backend
+
+Headless Chromium exposes no WebGPU adapter by default, so the story suite ran `WebGPURenderer` on
+its WebGL2 backend. `DREI_WEBGPU_FLAGS` is passed to Chromium's launch arguments for both test
+projects; with `--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-features=Vulkan`
+the suite runs on Dawn over SwiftShader's Vulkan, with no GPU hardware. Unset, nothing changes.
+
+**Files changed:** `vite.config.mts`, `CLAUDE.md`
 
 #### The story test browser has a fake camera
 

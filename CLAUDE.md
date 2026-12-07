@@ -109,6 +109,12 @@ yarn test:stories          # WebGPU aliases, what root ships — 225 stories, ~2
 yarn test:stories:legacy   # WebGL aliases, what /legacy ships
 ```
 
+Headless Chromium has no WebGPU adapter by default, so those runs put `WebGPURenderer` on its WebGL2 backend. To run them on a real WebGPU backend (Dawn on SwiftShader's Vulkan, no hardware needed), pass Chromium's flags through `DREI_WEBGPU_FLAGS`; add `DREI_STRICT_GPU=1` to fail a story on any uncaptured WebGPU error:
+
+```bash
+DREI_WEBGPU_FLAGS="--enable-unsafe-webgpu --use-webgpu-adapter=swiftshader --enable-features=Vulkan" DREI_STRICT_GPU=1 yarn test:stories
+```
+
 The first run after switching modes can fail with "Failed to fetch dynamically imported module": Vite re-optimizes deps for the new config. Run it again.
 
 Stories default to the build's renderer (`.storybook/preview.tsx`). Tag a WebGL-only story `legacyOnly` and pass `limitedTo="legacy"` to `<Setup>`; pin a `webgpu/` story with `limitedTo="webgpu"`.

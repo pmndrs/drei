@@ -7,7 +7,7 @@
 
 [![logo](docs/logo.jpg)](https://codesandbox.io/s/bfplr)
 
-> [!WARNING] > **v11 Alpha** — This package is currently in **alpha** for v11. APIs, files, and features are **subject to change**.
+> [!WARNING] > **v11 Beta** — This package is currently in **beta** for v11. APIs, files, and features may still change before the stable release.
 >
 > 📖 **[Migration Guide](./devDocs/MIGRATION_V10_TO_V11.md)** — Start here for upgrade instructions
 >
@@ -15,14 +15,14 @@
 > - 💬 [Join the discussion](https://github.com/pmndrs/drei/discussions) — Questions or ideas
 > - 📋 [Track progress](https://github.com/pmndrs/drei/milestone/2) — See what's coming
 >
-> This alpha requires `@react-three/fiber` **10.0.0-alpha.6 or newer**. R3F is a peer dependency; install it alongside Drei.
+> This beta requires `@react-three/fiber` **10.0.0-beta.1 or newer**. R3F is a peer dependency; install it alongside Drei.
 
 A growing collection of useful helpers and fully functional, ready-made abstractions for [@react-three/fiber](https://github.com/pmndrs/react-three-fiber).
 
 If you make a component that is generic enough to be useful to others, think about [CONTRIBUTING](devDocs/CONTRIBUTING.md)!
 
 ```bash
-npm install @react-three/drei@alpha @react-three/fiber@alpha
+npm install @react-three/drei@beta @react-three/fiber@beta
 ```
 
 > [!IMPORTANT] > **v11 is ESM-only.** We no longer ship CommonJS bundles. This follows the ecosystem-wide shift to ESM as the standard — matching `@react-three/fiber`, Three.js, and [Storybook 10](https://storybook.js.org/blog/storybook-is-going-esm-only/). All modern bundlers handle ESM natively.

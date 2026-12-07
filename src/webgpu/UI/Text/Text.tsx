@@ -9,10 +9,20 @@ import * as React from 'react'
 import { Color, Matrix4, Ray, Vector3 } from 'three/webgpu'
 import type { ColorRepresentation, Intersection, Raycaster } from 'three/webgpu'
 import type { ThreeElements } from '@react-three/fiber'
-import { Text as GlyphText, useMsdf } from '@pmndrs/glyph/react'
+import { suspend } from 'suspend-react'
 import type { Font, msdf } from '@pmndrs/glyph'
 import type { Text as GlyphTextObject, ThreeTextMaterial } from '@pmndrs/glyph/three'
 import { ForwardRefComponent } from '@utils/ts-utils'
+
+//* glyph, on demand --------------------------------
+// glyph is half a megabyte of JavaScript, and the root entry is imported by apps that never draw
+// text. It is loaded when the first Text mounts, which suspends for its font anyway. A static
+// import would also make every dev server that does not pre-bundle glyph (see the docs) serve
+// its few hundred modules to every page that imports drei.
+
+type GlyphReact = typeof import('@pmndrs/glyph/react')
+const loadGlyph = () => import('@pmndrs/glyph/react')
+const useGlyph = (): GlyphReact => suspend(loadGlyph, ['@pmndrs/glyph/react'])
 
 /** The object a `<Text>` ref points at: glyph's `Text`, an `Object3D` with `measure()`, `glyphs()` and `boundingBox`. */
 export type TextObject = GlyphTextObject<any>
@@ -25,7 +35,8 @@ type TextColor = ColorRepresentation | [r: number, g: number, b: number]
 /**
  * The font used when `font` is not given: Roboto Regular, the TrueType twin of the .woff
  * troika-three-text defaults to. It is fetched from Google's font CDN and baked to an MSDF
- * atlas in a worker, which takes a few seconds the first time.
+ * atlas in a worker, which takes a few seconds and does not survive bundling for production.
+ * It is there so that a bare `<Text>` shows something while developing; ship a baked font.
  */
 export const DEFAULT_TEXT_FONT = 'https://fonts.gstatic.com/s/roboto/v18/KFOmCnqEu92Fr1Mu4mxP.ttf'
 
@@ -33,10 +44,11 @@ export type TextProps = Omit<ThreeElements['object3D'], 'ref' | 'children'> & {
   /** The text. Strings and numbers are joined; anything else is ignored with a warning. */
   children?: React.ReactNode
   /**
-   * URL of a `.ttf` or `.otf` file, which is baked to an MSDF atlas in a worker (seconds, the
-   * first time), or of a `.font.glb` baked ahead of time with `glyph bake` (no wait), or a font
-   * loaded with `useMsdf` / `useSlug` / `useBitmap` from `@pmndrs/glyph/react`. `.woff` and
-   * `.woff2` are not read. Defaults to Roboto.
+   * URL of a `.font.glb` baked ahead of time with `glyph bake`, or a font loaded with `useMsdf` /
+   * `useSlug` / `useBitmap` from `@pmndrs/glyph/react`. A `.ttf` or `.otf` URL is baked to an
+   * MSDF atlas in the browser instead: seconds of waiting, and only where glyph's package files
+   * are served as published (a dev server), not in a bundled production build. `.woff` and
+   * `.woff2` are not read. Defaults to Roboto, baked in the browser.
    */
   font?: string | TextFont
   color?: TextColor
@@ -53,9 +65,13 @@ export type TextProps = Omit<ThreeElements['object3D'], 'ref' | 'children'> & {
   anchorX?: 'left' | 'center' | 'right'
   /** default: 'middle' */
   anchorY?: 'top' | 'top-baseline' | 'middle' | 'bottom-baseline' | 'bottom'
+  /** default: 'auto', the direction of the first letter */
   direction?: 'auto' | 'ltr' | 'rtl'
   whiteSpace?: 'normal' | 'nowrap'
-  /** Outline width in local units, or a percentage of `fontSize` ('5%'). MSDF fonts only. */
+  /**
+   * Outline width in local units, or a percentage of `fontSize` ('5%'). MSDF fonts only, and no
+   * wider than the atlas has distances for: 5% of `fontSize` with a font given by URL.
+   */
   outlineWidth?: number | string
   outlineColor?: TextColor
   outlineOpacity?: number
@@ -120,6 +136,14 @@ function length(value: number | string | undefined, fontSize: number): number {
   return value.trim().endsWith('%') ? (parsed / 100) * fontSize : parsed
 }
 
+/**
+ * The widest outline an MSDF atlas at glyph's default settings draws cleanly, as a fraction of
+ * the font size. The atlas knows distances up to 4 texels from a glyph at 64 texels per em
+ * (6.25%); the last texel goes to antialiasing. Measured: from 5.5% on, a faint band reaches the
+ * edges of every glyph's quad, and from 7% the whole quad is filled.
+ */
+const MSDF_OUTLINE_LIMIT = 0.05
+
 const ANCHOR_Y = {
   top: 'top',
   'top-baseline': 'first-baseline',
@@ -128,7 +152,18 @@ const ANCHOR_Y = {
   bottom: 'bottom',
 } as const
 
+// glyph aligns to the start or end of the paragraph's direction; troika's textAlign is physical
 const TEXT_ALIGN = { left: 'start', right: 'end', center: 'center', justify: 'justify' } as const
+const TEXT_ALIGN_RTL = { left: 'end', right: 'start', center: 'center', justify: 'justify' } as const
+
+const RTL_LETTER = /[\u0590-\u08FF\uFB1D-\uFDFF\uFE70-\uFEFF\u{10800}-\u{10FFF}\u{1E800}-\u{1EFFF}]/u
+
+/** Whether the paragraph runs right to left: stated, or under 'auto' taken from its first letter, as the bidi algorithm does. */
+function isRightToLeft(text: string, direction: 'auto' | 'ltr' | 'rtl'): boolean {
+  if (direction !== 'auto') return direction === 'rtl'
+  const first = text.match(/\p{L}/u)
+  return first !== null && RTL_LETTER.test(first[0])
+}
 
 //* Raycasting --------------------------------
 // glyph batches the glyphs of every Text into draws it owns, so the Text object itself has
@@ -154,11 +189,27 @@ export function raycastText(this: TextObject, raycaster: Raycaster, intersects: 
   intersects.push({ distance, point: hitPoint.clone(), object: this })
 }
 
+//* Fonts --------------------------------
+
+/** What a font URL is to glyph: baked ahead of time, a source it bakes in the browser, or a format it does not read. */
+export function fontKind(url: string): 'baked' | 'source' | 'unreadable' {
+  const extension = /\.([a-z0-9]+)(?:[?#]|$)/i.exec(url)?.[1].toLowerCase()
+  if (extension === 'glb') return 'baked'
+  if (extension === 'woff' || extension === 'woff2') return 'unreadable'
+  return 'source'
+}
+
 //* Components --------------------------------
 
-type GlyphTextProps = React.ComponentProps<typeof GlyphText>
+type GlyphTextProps = React.ComponentProps<GlyphReact['Text']>
 
-const LoadedText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 'font'> & { font: TextFont }>(
+type LoadedTextProps = Omit<TextProps, 'font'> & {
+  font: TextFont
+  /** Widest outline the font's atlas can draw, as a fraction of the font size. Not set: not limited here. */
+  outlineLimit?: number
+}
+
+const LoadedText = /* @__PURE__ */ React.forwardRef<TextObject, LoadedTextProps>(
   (
     {
       children,
@@ -171,7 +222,7 @@ const LoadedText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 
       textAlign,
       anchorX = 'center',
       anchorY = 'middle',
-      direction,
+      direction = 'auto',
       whiteSpace,
       outlineWidth,
       outlineColor = 'black',
@@ -181,10 +232,13 @@ const LoadedText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 
       fillOpacity,
       material,
       onSync,
+      outlineLimit,
       ...props
     },
     ref
   ) => {
+    const { Text: GlyphText } = useGlyph()
+
     const text = React.useMemo(() => {
       let joined = ''
       React.Children.forEach(children, (child) => {
@@ -209,7 +263,14 @@ const LoadedText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 
     const fill =
       color === undefined && fillOpacity === undefined ? undefined : linearRgba(color ?? 'white', fillOpacity)
     const outline = linearRgba(outlineColor, outlineOpacity)
-    const width = length(outlineWidth, fontSize)
+    let width = length(outlineWidth, fontSize)
+    if (outlineLimit !== undefined && width > outlineLimit * fontSize) {
+      warnOnce(
+        'outlineLimit',
+        `draws outlines up to ${outlineLimit * 100}% of fontSize with a font given by URL; \`outlineWidth\` was reduced to that.`
+      )
+      width = outlineLimit * fontSize
+    }
     const offsetX = length(outlineOffsetX, fontSize)
     const offsetY = length(outlineOffsetY, fontSize)
     const hasShadow = outlineOffsetX !== undefined || outlineOffsetY !== undefined
@@ -222,28 +283,34 @@ const LoadedText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 
         ...(lineHeight === undefined ? {} : { lineHeight }),
         // troika's letterSpacing is in ems, glyph's in local units
         ...(letterSpacing === undefined ? {} : { letterSpacing: letterSpacing * fontSize }),
-        ...(direction === undefined ? {} : { direction }),
+        direction,
         ...(fill === undefined ? {} : { color: fill }),
         ...(width > 0 ? { outline: { color: outline, width } } : {}),
         ...(hasShadow ? { shadow: { color: outline, offset: [offsetX, offsetY] as const } } : {}),
       }),
-
+      // fill and outline stand in the list as their values, fillKey and outlineKey
+       
       [fontSize, lineHeight, letterSpacing, direction, fillKey, outlineKey, width, hasShadow, offsetX, offsetY]
     )
 
+    const rightToLeft = isRightToLeft(text, direction)
     const layout = React.useMemo<NonNullable<GlyphTextProps['layout']>>(
       () => ({
         wrap: whiteSpace === 'nowrap' ? 'none' : 'word',
-        ...(textAlign === undefined ? {} : { align: TEXT_ALIGN[textAlign] }),
+        // Not set: the start of the paragraph, which is troika's default too
+        ...(textAlign === undefined ? {} : { align: (rightToLeft ? TEXT_ALIGN_RTL : TEXT_ALIGN)[textAlign] }),
       }),
-      [whiteSpace, textAlign]
+      [whiteSpace, textAlign, rightToLeft]
     )
 
-    if (typeof anchorX !== 'string' || typeof anchorY !== 'string') {
-      warnOnce('anchor', 'takes keywords for `anchorX` and `anchorY` on WebGPU, not numbers or percentages.')
-    }
     const x = anchorX === 'left' || anchorX === 'right' ? anchorX : 'center'
     const y = ANCHOR_Y[anchorY] ?? 'middle'
+    if (x !== anchorX || !(anchorY in ANCHOR_Y)) {
+      warnOnce(
+        'anchor',
+        'takes keywords for `anchorX` and `anchorY` on WebGPU, not numbers or percentages; the text is anchored at its centre instead.'
+      )
+    }
     const constraints = React.useMemo<NonNullable<GlyphTextProps['constraints']>>(
       () => ({
         anchor: { x, y },
@@ -278,13 +345,26 @@ const LoadedText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 
 
 const UrlText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 'font'> & { font: string }>(
   ({ font, ...props }, ref) => {
+    const { useMsdf } = useGlyph()
+
+    const kind = fontKind(font)
     // glyph's baker reads TrueType and OpenType only, and says so in a way that does not name the prop
-    if (/\.woff2?(?:[?#]|$)/i.test(font)) {
+    if (kind === 'unreadable') {
       throw new Error(
         `drei: <Text> cannot load "${font}" on WebGPU. Pass a .ttf or .otf file, or a .font.glb baked with \`glyph bake\`.`
       )
     }
-    return <LoadedText ref={ref} font={useMsdf(font) as Font<typeof msdf>} {...props} />
+    // A baked font is ready as soon as it is fetched. Anything else glyph bakes in a worker it
+    // loads from its own package files, which bundlers do not carry into a production build.
+    if (kind === 'source') {
+      warnOnce(
+        `bake ${font}`,
+        `is baking "${font}" in the browser. That takes seconds, and the worker that does it is lost in bundled production builds: bake the font ahead of time with \`glyph bake\` and pass the .font.glb.`
+      )
+    }
+    return (
+      <LoadedText ref={ref} font={useMsdf(font) as Font<typeof msdf>} outlineLimit={MSDF_OUTLINE_LIMIT} {...props} />
+    )
   }
 )
 
@@ -292,8 +372,8 @@ const UrlText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 'fo
  * Text for WebGPU, with Unicode shaping, line wrapping and MSDF rendering by
  * [@pmndrs/glyph](https://github.com/pmndrs/glyph). It suspends while the font loads.
  *
- * Glyph loads a Wasm module and workers next to its own files. With Vite, leave it out of
- * dependency pre-bundling: `optimizeDeps: { exclude: ['@pmndrs/glyph'] }`.
+ * Glyph loads a Wasm module next to its own files. Vite before 8 needs it left out of
+ * dependency pre-bundling for that: `optimizeDeps: { exclude: ['@pmndrs/glyph'] }`.
  *
  * @example Basic usage
  * ```jsx
@@ -302,9 +382,9 @@ const UrlText = /* @__PURE__ */ React.forwardRef<TextObject, Omit<TextProps, 'fo
  * </Text>
  * ```
  *
- * @example A font of your own, wrapped and outlined
+ * @example A font baked with `glyph bake --input Inter-Regular.ttf --output inter.font.glb --msdf`
  * ```jsx
- * <Text font="/fonts/Inter-Regular.ttf" fontSize={0.5} maxWidth={4} outlineWidth="5%" outlineColor="black">
+ * <Text font="/fonts/inter.font.glb" fontSize={0.5} maxWidth={4} outlineWidth="5%" outlineColor="black">
  *   The quick brown fox jumps over the lazy dog
  * </Text>
  * ```

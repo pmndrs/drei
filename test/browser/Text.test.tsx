@@ -253,6 +253,35 @@ describe.each(['WebGLRenderer', 'WebGPURenderer'] as const)('Text, %s', { timeou
     expect(spaced.width - plain.width).toBeLessThan(44)
   })
 
+  test('textAlign is physical, whatever the direction', async () => {
+    // Two lines, the second a single I: which side of the block it sits on is the alignment
+    const text = (props: Record<string, unknown>) => (
+      <Impl font={font} fontSize={20} color="#ff0000" {...props}>
+        {'HI HI HI HI\nI'}
+      </Impl>
+    )
+    const shortLine = async () => {
+      const pixels = await readPixels()
+      let left = Infinity
+      // The second line is below the middle of the block, which is at the origin
+      for (let row = 0; row < SIZE; row++) {
+        const y = flipY ? SIZE - 1 - row : row
+        if (y >= HALF) continue
+        for (let x = 0; x < SIZE; x++) {
+          const i = (row * SIZE + x) * 4
+          if (pixels[i] > 160 && pixels[i + 1] < 90) left = Math.min(left, x - HALF)
+        }
+      }
+      return left
+    }
+    for (const direction of ['ltr', 'rtl'] as const) {
+      await draw(text({ direction, textAlign: 'left' }))
+      expect(await shortLine()).toBeLessThan(-30)
+      await draw(text({ direction, textAlign: 'right' }))
+      expect(await shortLine()).toBeGreaterThan(30)
+    }
+  })
+
   test('outlineWidth draws an outline around the glyphs', async () => {
     const plain = await draw(
       <Impl font={font} fontSize={60} color="#ff0000">
@@ -270,6 +299,21 @@ describe.each(['WebGLRenderer', 'WebGPURenderer'] as const)('Text, %s', { timeou
     // 5% of 60 is 3 units on every side
     expect(outline.width - plain.width).toBeGreaterThan(3)
     expect(outline.width - plain.width).toBeLessThan(9)
+
+    // glyph: an outline wider than the atlas has distances for would fill each glyph's quad
+    if (!isLegacy) {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+      render(
+        <Impl font={font} fontSize={60} color="#ff0000" outlineWidth="30%" outlineColor="#0000ff">
+          HI
+        </Impl>
+      )
+      await ink('blue')
+      const clamped = await ink('blue')
+      expect(clamped.width - plain.width).toBeLessThan(11)
+      expect(warn.mock.calls.some((call) => String(call[0]).includes('outlineWidth'))).toBe(true)
+      warn.mockRestore()
+    }
   })
 
   test('onSync reports the text once it is laid out', async () => {
@@ -302,6 +346,61 @@ describe.each(['WebGLRenderer', 'WebGPURenderer'] as const)('Text, %s', { timeou
     expect(hits(30, 0)[0].point.x).toBeCloseTo(30, 3)
     expect(hits(-60, 0)).toHaveLength(0)
     expect(hits(30, 60)).toHaveLength(0)
+  })
+})
+
+describe('Text on WebGPU, fonts', () => {
+  let canvas: HTMLCanvasElement
+  let renderer: WebGPURenderer
+  let root: ReturnType<typeof createWebGPURoot>
+  let warn: ReturnType<typeof vi.spyOn>
+  const drei = () =>
+    warn.mock.calls.map((call: unknown[]) => String(call[0])).filter((m: string) => m.startsWith('drei:'))
+
+  beforeEach(async () => {
+    canvas = document.createElement('canvas')
+    document.body.appendChild(canvas)
+    renderer = new WebGPURenderer({ canvas, forceWebGL: true })
+    await renderer.init()
+    root = createWebGPURoot(canvas)
+    await root.configure({ frameloop: 'never', size: { width: 50, height: 50, top: 0, left: 0 }, renderer })
+    warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+  })
+
+  afterEach(() => {
+    warn.mockRestore()
+    root.unmount()
+    renderer.dispose()
+    canvas.remove()
+  })
+
+  test('a .ttf is baked in the browser, with a warning', { timeout: 60_000 }, async () => {
+    const onSync = vi.fn()
+    let scene: Scene | undefined
+    function CaptureScene() {
+      scene = useThree((state) => state.scene) as Scene
+      return null
+    }
+    flushSync(() =>
+      root.render(
+        <>
+          <CaptureScene />
+          <React.Suspense fallback={null}>
+            <WebGPUText font={ttfUrl} onSync={onSync}>
+              HI
+            </WebGPUText>
+          </React.Suspense>
+        </>
+      )
+    )
+    const camera = new OrthographicCamera(-1, 1, 1, -1, 0.1, 10)
+    camera.position.z = 5
+    // The layout is reported from the frame that first draws the text
+    await expect
+      .poll(() => (renderer.render(scene!, camera), onSync.mock.calls.length), { timeout: 50_000, interval: 100 })
+      .toBeGreaterThan(0)
+    expect(onSync.mock.calls[0][0].measure().glyphCount).toBe(2)
+    expect(drei().filter((message: string) => message.includes('in the browser'))).toHaveLength(1)
   })
 })
 

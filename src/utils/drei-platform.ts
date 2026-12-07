@@ -70,7 +70,7 @@ export { PointMaterial, PointMaterialImpl } from '../legacy/Materials/PointMater
 export type { PointMaterialProps } from '../legacy/Materials/PointMaterial'
 
 //* UI --------------------------------
-// troika-three-text, a GLSL ShaderMaterial
+// troika-three-text, which draws on WebGLRenderer only
 export { Text } from '../legacy/UI/Text'
 export type { TextProps } from '../legacy/UI/Text'
 

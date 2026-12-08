@@ -3121,7 +3121,7 @@ __metadata:
     babel-eslint: "npm:^10.1.0"
     babel-loader: "npm:^9.2.1"
     camera-controls: "npm:^3.1.0"
-    chromatic: "npm:^13.3.4"
+    chromatic: "npm:^18.17.0"
     copyfiles: "npm:^2.4.1"
     cross-env: "npm:^7.0.3"
     detect-gpu: "npm:^5.0.56"
@@ -5332,22 +5332,32 @@ __metadata:
   languageName: node
   linkType: hard
 
-"chromatic@npm:^13.3.4":
-  version: 13.3.4
-  resolution: "chromatic@npm:13.3.4"
+"chromatic@npm:^18.17.0":
+  version: 18.17.0
+  resolution: "chromatic@npm:18.17.0"
+  dependencies:
+    semver: "npm:^7.3.5"
   peerDependencies:
     "@chromatic-com/cypress": ^0.*.* || ^1.0.0
     "@chromatic-com/playwright": ^0.*.* || ^1.0.0
+    "@chromatic-com/vitest": ^0.*.* || ^1.0.0
+  dependenciesMeta:
+    "@sentry/cli":
+      built: true
+    esbuild:
+      built: true
   peerDependenciesMeta:
     "@chromatic-com/cypress":
       optional: true
     "@chromatic-com/playwright":
       optional: true
+    "@chromatic-com/vitest":
+      optional: true
   bin:
-    chroma: dist/bin.js
-    chromatic: dist/bin.js
-    chromatic-cli: dist/bin.js
-  checksum: 10c0/1800c1640dbc168b621daeca5895698cb5a0a1def50b9d1ada5ea99ce242bf1f70d15065460948b168eedea1f56422553184f4cce1d01a7816f32c60054d704d
+    chroma: dist/bin.cjs
+    chromatic: dist/bin.cjs
+    chromatic-cli: dist/bin.cjs
+  checksum: 10c0/1f7fd8eda20a1e279ca4b61311c2ff8e2a4c9634d44624f64e67626053b8f0c2410e27ad0f0086a47662c244e17030fd98d07545b969c87e1779426608835b3b
   languageName: node
   linkType: hard
 

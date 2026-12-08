@@ -295,21 +295,10 @@ class TransmissionLightingModel extends PhysicalLightingModel {
   }
 
   start(builder: any) {
-    // Handle clearcoat setup (from parent)
-    if (this.clearcoat === true) {
-      this.clearcoatRadiance = vec3().toVar('clearcoatRadiance')
-      this.clearcoatSpecularDirect = vec3().toVar('clearcoatSpecularDirect')
-      this.clearcoatSpecularIndirect = vec3().toVar('clearcoatSpecularIndirect')
-    }
-
-    // Handle sheen setup (from parent)
-    if (this.sheen === true) {
-      this.sheenSpecularDirect = vec3().toVar('sheenSpecularDirect')
-      this.sheenSpecularIndirect = vec3().toVar('sheenSpecularIndirect')
-    }
-
-    // Handle iridescence setup (from parent)
-    // TODO: Copy iridescence setup if needed for visual parity
+    // Run three's lighting setup, except for transmission (handled below)
+    this.transmission = false
+    super.start(builder)
+    this.transmission = true
 
     // CUSTOM TRANSMISSION - replaces Three.js's getIBLVolumeRefraction
     if (this.transmission === true) {
@@ -597,11 +586,6 @@ class TransmissionLightingModel extends PhysicalLightingModel {
       // Blend alpha based on transmission
       diffuseColor.a.mulAssign(mix(1, context.backdrop.a, transmission))
     }
-
-    // Note: We skip calling super.start() transmission code by handling it ourselves
-    // but we need to ensure the parent's non-transmission setup runs
-    // The parent LightingModel.start() is empty, so we just need to avoid
-    // PhysicalLightingModel's transmission block which we've replaced
   }
 }
 

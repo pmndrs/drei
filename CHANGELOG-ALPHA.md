@@ -502,6 +502,14 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### Release shared video textures after the last consumer (#2712)
+
+`useVideoTexture` and `<VideoTexture>` keep a shared video alive while any mounted consumer uses it.
+The last consumer releases playback, HLS and the cached texture. Provided media streams retain
+ownership of their tracks.
+
+**Files changed:** `VideoTexture.tsx`, `VideoTexture.docs.mdx`, `docs/loaders/video-texture.mdx`, `test/browser/VideoTexture.test.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

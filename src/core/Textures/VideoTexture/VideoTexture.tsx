@@ -1,9 +1,9 @@
 /* eslint react-hooks/exhaustive-deps: 1 */
 import * as React from 'react'
 import * as THREE from '#three'
-import { forwardRef, useEffect, useImperativeHandle, useRef } from 'react'
+import { forwardRef, useEffect, useImperativeHandle, useSyncExternalStore } from 'react'
 import { useThree } from '@react-three/fiber/extension'
-import { suspend } from 'suspend-react'
+import { clear, suspend } from 'suspend-react'
 import type Hls from 'hls.js'
 
 const IS_BROWSER = /* @__PURE__ */ (() =>
@@ -61,60 +61,78 @@ export function useVideoTexture(
   } & Partial<Omit<HTMLVideoElement, 'children' | 'src' | 'srcObject'>> = {}
 ) {
   const renderer = useThree((state) => state.renderer)
-  const hlsRef = useRef<Hls | null>(null)
+  const cacheKey = [useVideoTexture, srcOrSrcObject]
+  const { texture, subscribe, isReleased } = suspend(async () => {
+    const video = Object.assign(document.createElement('video'), {
+      crossOrigin,
+      loop,
+      muted,
+      playsInline,
+      ...videoProps,
+    })
+    const ready = new Promise<void>((resolve) => {
+      video.addEventListener(unsuspend, () => resolve(), { once: true })
+    })
 
-  const texture = suspend(
-    () =>
-      new Promise<THREE.VideoTexture>(async (res) => {
-        let src: HTMLVideoElement['src'] | undefined = undefined
-        let srcObject: HTMLVideoElement['srcObject'] | undefined = undefined
-        if (typeof srcOrSrcObject === 'string') {
-          src = srcOrSrcObject
-        } else {
-          srcObject = srcOrSrcObject
+    let hls: Hls | null = null
+    if (typeof srcOrSrcObject === 'string') {
+      video.src = srcOrSrcObject
+      if (IS_BROWSER && srcOrSrcObject.endsWith('.m3u8')) {
+        hls = await getHls(hlsConfig)
+        if (hls && _HLSModule) {
+          const player = hls
+          player.on(_HLSModule.Events.MEDIA_ATTACHED, () => void player.loadSource(srcOrSrcObject))
+          player.attachMedia(video)
         }
+      }
+    } else {
+      video.srcObject = srcOrSrcObject
+    }
 
-        const video = Object.assign(document.createElement('video'), {
-          src,
-          srcObject,
-          crossOrigin,
-          loop,
-          muted,
-          playsInline,
-          ...videoProps,
-        })
+    const texture = new THREE.VideoTexture(video)
+    texture.colorSpace = renderer.outputColorSpace
 
-        // hlsjs extension (dynamically loaded only when .m3u8 is used)
-        if (src && IS_BROWSER && src.endsWith('.m3u8')) {
-          const hls = (hlsRef.current = await getHls(hlsConfig))
-          if (hls && _HLSModule) {
-            hls.on(_HLSModule.Events.MEDIA_ATTACHED, () => void hls.loadSource(src))
-            hls.attachMedia(video)
-          }
+    let consumers = 0
+    let released = false
+    const subscribe = () => {
+      // React checks the snapshot again if a concurrent render read this entry before it was released.
+      if (released) return () => {}
+      consumers++
+      return () => {
+        consumers--
+        if (consumers === 0) {
+          // Give Strict Mode's effect replay and immediate remounts a chance to retain the entry.
+          queueMicrotask(() => {
+            if (consumers !== 0 || released) return
+            released = true
+            clear(cacheKey)
+            video.pause()
+            hls?.destroy()
+            video.srcObject = null
+            video.removeAttribute('src')
+            video.load()
+            texture.dispose()
+          })
         }
-
-        const texture = new THREE.VideoTexture(video)
-
-        texture.colorSpace = renderer.outputColorSpace
-
-        video.addEventListener(unsuspend, () => res(texture))
-      }),
-    [srcOrSrcObject]
-  )
-
-  const video = texture.source.data as HTMLVideoElement
-  useVideoFrame(video, onVideoFrame)
-
-  useEffect(() => {
-    start && texture.image.play()
-
-    return () => {
-      if (hlsRef.current) {
-        hlsRef.current.destroy()
-        hlsRef.current = null
       }
     }
-  }, [texture, start])
+
+    await ready
+    return { texture, subscribe, isReleased: () => released }
+  }, cacheKey)
+
+  const released = useSyncExternalStore(subscribe, isReleased)
+  const video = texture.source.data as HTMLVideoElement
+  useVideoFrame(video, released ? undefined : onVideoFrame)
+
+  useEffect(() => {
+    if (start && !isReleased()) {
+      void video.play().catch((error: unknown) => {
+        // Releasing the video can interrupt a play request that has not settled yet.
+        if (!(isReleased() && error instanceof DOMException && error.name === 'AbortError')) throw error
+      })
+    }
+  }, [video, start, isReleased])
 
   return texture
 }
@@ -144,10 +162,6 @@ export type VideoTextureProps = {
 export const VideoTexture = /* @__PURE__ */ forwardRef<VideoTexture, VideoTextureProps>(
   ({ children, src, ...config }, fref) => {
     const texture = useVideoTexture(src, config)
-
-    useEffect(() => {
-      return () => void texture.dispose()
-    }, [texture])
 
     useImperativeHandle(fref, () => texture, [texture]) // expose texture through ref
 

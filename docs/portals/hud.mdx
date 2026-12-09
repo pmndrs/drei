@@ -7,7 +7,9 @@ sourcecode: src/core/Portal/Hud/Hud.tsx
 
 Renders a heads-up-display (HUD) scene on top of the main scene.
 Each HUD is isolated via createPortal - can have its own camera, environment, etc.
-The first HUD (renderPriority=1) clears and renders the default scene first.
+HUDs draw after Fiber's render phase. Each one clears depth before drawing so it stays visible over the
+scene and preserves the color output of custom render passes, including postprocessing.
+Higher `renderPriority` values draw later. The default is `1`.
 
 ### Overlay HUD
 

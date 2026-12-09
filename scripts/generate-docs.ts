@@ -137,8 +137,8 @@ function extractTSDoc(filePath: string, category: string): ExtractedDoc | null {
       return null
     }
 
-    // Use the first exported component (usually the main one)
-    const component = docs[0]
+    // Use the component the file is named after, else the first exported one
+    const component = docs.find((d) => d.displayName === path.basename(filePath, '.tsx')) ?? docs[0]
     const componentName = component.displayName
 
     // Extract JSDoc tags (examples, see, remarks) that react-docgen doesn't capture

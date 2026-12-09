@@ -10,8 +10,21 @@ import * as chokidar from 'chokidar'
 import { parse as parseComment } from 'comment-parser'
 import reactDocgen from 'react-docgen-typescript'
 const { withCompilerOptions } = reactDocgen
-import { docCategories, tiers, paths, badges, componentOverrides, toKebabCase, getDocFileName } from './docs-config.js'
+import {
+  docCategories,
+  tiers,
+  renderers,
+  undocumentedFolders,
+  paths,
+  badges,
+  componentOverrides,
+  toKebabCase,
+  getDocFileName,
+} from './docs-config.js'
 import type { InjectionTag } from './docs-config.js'
+
+// Hand-maintained porting status: a `wont-port` entry says why a component is missing from a renderer
+const portingOverrides = JSON.parse(fs.readFileSync(paths.componentOverrides, 'utf-8'))
 
 //* TSDoc Extraction ==============================
 
@@ -178,6 +191,24 @@ function extractTSDoc(filePath: string, category: string): ExtractedDoc | null {
   }
 }
 
+/**
+ * Extract the documentation for a page. A component implemented per renderer is documented from its
+ * first implementation with docs, and keeps every implementation for its renderer sections.
+ */
+function extractPageDoc(component: ProcessedComponent, category: string): ExtractedDoc | null {
+  if (!component.implementations) return extractTSDoc(component.filePath, category)
+
+  const implementations = component.implementations.map(({ tier, filePath }) => {
+    const name = path.basename(filePath, '.tsx')
+    const doc = extractTSDoc(filePath, category)
+    // Another export of the file (a context, a helper) does not document the component
+    if (doc && doc.name !== name) console.log(`  ⚠ No ${name} in ${path.basename(filePath)}, only ${doc.name}`)
+    return { tier, name, doc: doc?.name === name ? doc : null }
+  })
+  const documented = implementations.find((implementation) => implementation.doc)
+  return documented ? { ...documented.doc, implementations } : null
+}
+
 //* MDX Generation ==============================
 
 /**
@@ -257,6 +288,38 @@ ${rows.join('\n')}`
 }
 
 /**
+ * Generate a section per renderer: how to import the component for it, and what that implementation
+ * documents beyond the rest of the page. A renderer without an implementation only gets a section
+ * when component-overrides.json says why (`wont-port`).
+ */
+function generateRendererSections(doc: ExtractedDoc): string {
+  const name = doc.implementations[0].name
+  const sections = Object.entries(renderers).map(([tier, renderer]) => {
+    const implementation = doc.implementations.find((i) => i.tier === tier)
+    if (!implementation) {
+      const override = portingOverrides[name]
+      return override?.classification === 'wont-port' ? `## ${renderer.label}\n\nNot available. ${override.reason}` : ''
+    }
+
+    const own = implementation.doc
+    const imports = `\`\`\`jsx
+import { Canvas } from '${renderer.fiber}'
+import { ${name} } from '${renderer.drei}'
+\`\`\``
+    const description = own && own.description !== doc.description ? own.description : ''
+    const examples = own
+      ? generateExamples({
+          ...own,
+          examples: own.examples.filter((ex) => !doc.examples.some((e) => e.title === ex.title && e.code === ex.code)),
+        })
+      : ''
+    return [`## ${renderer.label}`, imports, description, examples].filter(Boolean).join('\n\n')
+  })
+
+  return sections.filter(Boolean).join('\n\n')
+}
+
+/**
  * Generate content for a specific injection tag
  */
 function generateTagContent(tag: InjectionTag, doc: ExtractedDoc): string {
@@ -290,7 +353,8 @@ function generateFullMDX(doc: ExtractedDoc): string {
     generateExamples(doc),
   ]
 
-  return sections.filter((s) => s !== undefined).join('\n')
+  const mdx = sections.filter((s) => s !== undefined).join('\n')
+  return doc.implementations ? `${mdx.trimEnd()}\n\n${generateRendererSections(doc)}` : mdx
 }
 
 /**
@@ -312,16 +376,36 @@ function processTemplate(templatePath: string, doc: ExtractedDoc): string {
     content = generateFrontmatter(doc) + '\n\n' + content
   }
 
+  // A component implemented per renderer ends with its renderer sections
+  if (doc.implementations) {
+    content = `${content.trimEnd()}\n\n${generateRendererSections(doc)}\n`
+  }
+
   return content
 }
 
 //* File Discovery ==============================
 
 /**
+ * Whether a component file only re-exports from `#drei-platform`, which picks the legacy or webgpu
+ * implementation per build. It has no docs of its own: its implementations are documented instead.
+ */
+function isPlatformReexport(filePath: string): boolean {
+  const code = fs
+    .readFileSync(filePath, 'utf-8')
+    .split('\n')
+    .map((line) => line.trim())
+    .filter((line) => line && !line.startsWith('//'))
+  return code.length > 0 && code.every((line) => line.endsWith(`from '#drei-platform'`))
+}
+
+/**
  * Find all component files and their associated docs templates
  */
 function discoverComponents(): ProcessedComponent[] {
   const components: ProcessedComponent[] = []
+  // Renderer implementations by component name: each component gets one page for all of them
+  const implementations = new Map<string, ProcessedComponent[]>()
 
   for (const tier of tiers) {
     const tierPath = path.join(paths.src, tier)
@@ -337,8 +421,8 @@ function discoverComponents(): ProcessedComponent[] {
       const categoryPath = path.join(tierPath, category)
       const docCategory = docCategories[category]
 
-      if (!docCategory) {
-        // Skip categories not mapped to docs
+      if (!docCategory || undocumentedFolders.includes(`${tier}/${category}`)) {
+        // Skip categories not mapped to docs, and folders their entry does not export
         continue
       }
 
@@ -355,7 +439,7 @@ function discoverComponents(): ProcessedComponent[] {
         const componentFile = `${componentFolder}.tsx`
         const componentFilePath = path.join(componentPath, componentFile)
 
-        if (!fs.existsSync(componentFilePath)) continue
+        if (!fs.existsSync(componentFilePath) || isPlatformReexport(componentFilePath)) continue
 
         // Check for docs template
         const docsTemplatePath = path.join(componentPath, `${componentFolder}.docs.mdx`)
@@ -365,14 +449,37 @@ function discoverComponents(): ProcessedComponent[] {
         const outputFileName = getDocFileName(componentFolder)
         const outputPath = path.join(paths.docs, docCategory, outputFileName)
 
-        components.push({
+        const component = {
           filePath: componentFilePath,
           docsTemplatePath: hasTemplate ? docsTemplatePath : null,
           outputPath,
           extracted: null, // Will be populated during processing
-        })
+        }
+
+        if (tier in renderers) {
+          const found = implementations.get(componentFolder) ?? []
+          implementations.set(componentFolder, [...found, { ...component, tier }])
+        } else {
+          components.push(component)
+        }
       }
     }
+  }
+
+  // One page per component implemented per renderer, laid out in `renderers` order. At most one
+  // implementation and one docs template per renderer: anything more is a collision.
+  for (const [name, found] of implementations) {
+    const ordered = Object.keys(renderers).flatMap((tier) => found.filter((c) => c.tier === tier))
+    const templates = ordered.flatMap((c) => c.docsTemplatePath ?? [])
+    const list = (files: string[]) => files.map((file) => path.relative(paths.src, file)).join(', ')
+    if (new Set(ordered.map((c) => c.tier)).size < ordered.length) {
+      const files = list(ordered.map((c) => c.filePath))
+      throw new Error(`Documentation collision: ${name} has more than one implementation per renderer: ${files}`)
+    }
+    if (templates.length > 1) {
+      throw new Error(`Documentation collision: ${name} has a docs template for each renderer: ${list(templates)}`)
+    }
+    components.push({ ...ordered[0], docsTemplatePath: templates[0] ?? null, implementations: ordered })
   }
 
   // Validate the complete discovery result before any documentation is written.
@@ -448,9 +555,10 @@ async function main() {
   console.log('🔍 Discovering components...')
   let components = discoverComponents()
 
-  // Filter to single component if specified
+  // Filter to single component if specified (any of its renderer implementations)
   if (singleComponent) {
-    components = components.filter((c) => c.filePath.toLowerCase().includes(singleComponent.toLowerCase()))
+    const matches = (c: ProcessedComponent) => c.filePath.toLowerCase().includes(singleComponent.toLowerCase())
+    components = components.filter((c) => (c.implementations ?? [c]).some(matches))
   }
 
   console.log(`   Found ${components.length} components\n`)
@@ -467,14 +575,16 @@ async function main() {
 
   for (const component of components) {
     const componentName = path.basename(component.filePath, '.tsx')
-    const relativePath = path.relative(paths.src, component.filePath)
+    const relativePath = (component.implementations ?? [component])
+      .map((c) => path.relative(paths.src, c.filePath))
+      .join(' + ')
 
     console.log(`📄 ${relativePath}`)
 
     // Extract TSDoc
     const category = path.basename(path.dirname(path.dirname(component.filePath)))
     const docCategory = docCategories[category] || 'misc'
-    const extracted = extractTSDoc(component.filePath, docCategory)
+    const extracted = extractPageDoc(component, docCategory)
 
     if (!extracted) {
       skipped++
@@ -535,11 +645,8 @@ function startWatcher(initialComponents: ProcessedComponent[]): void {
   const componentMap = new Map<string, ProcessedComponent>()
 
   for (const component of initialComponents) {
-    // Map both the component file and its docs template
-    componentMap.set(normalizePath(component.filePath), component)
-    if (component.docsTemplatePath) {
-      componentMap.set(normalizePath(component.docsTemplatePath), component)
-    }
+    // Map the component's files (every renderer implementation) and its docs template
+    for (const file of pageSources(component)) componentMap.set(normalizePath(file), component)
   }
 
   // Watch patterns - component files and docs templates
@@ -578,10 +685,7 @@ function startWatcher(initialComponents: ProcessedComponent[]): void {
     // Update the map
     componentMap.clear()
     for (const component of newComponents) {
-      componentMap.set(normalizePath(component.filePath), component)
-      if (component.docsTemplatePath) {
-        componentMap.set(normalizePath(component.docsTemplatePath), component)
-      }
+      for (const file of pageSources(component)) componentMap.set(normalizePath(file), component)
     }
 
     handleFileChange(filePath, componentMap)
@@ -590,6 +694,14 @@ function startWatcher(initialComponents: ProcessedComponent[]): void {
   watcher.on('error', (error) => {
     console.error(`\n❌ Watcher error: ${error}`)
   })
+}
+
+/**
+ * The files a component's page is generated from: its implementations and its docs template
+ */
+function pageSources(component: ProcessedComponent): string[] {
+  const files = (component.implementations ?? [component]).map((c) => c.filePath)
+  return component.docsTemplatePath ? [...files, component.docsTemplatePath] : files
 }
 
 /**
@@ -634,7 +746,7 @@ function handleFileChange(filePath: string, componentMap: Map<string, ProcessedC
   // Re-extract and regenerate
   const category = path.basename(path.dirname(path.dirname(component.filePath)))
   const docCategory = docCategories[category] || 'misc'
-  const extracted = extractTSDoc(component.filePath, docCategory)
+  const extracted = extractPageDoc(component, docCategory)
 
   if (!extracted) {
     console.log(`   ⚠ Could not extract docs for ${componentName}`)

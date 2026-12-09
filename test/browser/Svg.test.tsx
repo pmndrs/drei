@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { createRoot, extend } from '@react-three/fiber/legacy'
 import { Mesh, MeshBasicMaterial, Object3D, PerspectiveCamera, ShapeGeometry, WebGLRenderer } from 'three'
-import { afterEach, beforeEach, describe, expect, test } from 'vitest'
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest'
 import { Svg, type SvgProps } from '../../src/core/Helpers/Svg/Svg'
 
 // #2137: a user's renderOrder must not be discarded; paths count up from it.
@@ -70,5 +70,17 @@ describe('Svg (#2137)', () => {
     expect(await renderOrders({ fillMeshProps: { renderOrder: 5 }, strokeMeshProps: { renderOrder: 100 } })).toEqual([
       5, 101, 7, 103,
     ])
+  })
+})
+
+describe('Svg (#2929)', () => {
+  test('fills paths without the createShapes() deprecation warning that three r185 added', async () => {
+    const warn = vi.spyOn(console, 'warn')
+    try {
+      expect(await renderOrders({})).toEqual([0, 1, 2, 3])
+      expect(warn).not.toHaveBeenCalledWith(expect.stringContaining('createShapes() is deprecated'))
+    } finally {
+      warn.mockRestore()
+    }
   })
 })

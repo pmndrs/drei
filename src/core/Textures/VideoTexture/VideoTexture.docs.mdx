@@ -23,11 +23,13 @@ const texture = useVideoTexture("/video.mp4")
 return (
   <mesh>
     <meshBasicMaterial map={texture} toneMapped={false} />
+  </mesh>
+)
 ```
 
 ## Sharing and cleanup
 
-Consumers using the same URL or the same `MediaStream` instance share a video texture.
+Consumers using the same URL or the same `MediaStream` instance share a video texture within the same Drei entry.
 Unmounting one consumer leaves the shared video and texture available to the others. When the last
 consumer unmounts, Drei stops playback, releases the video and texture, and clears the cached entry.
 Mounting that source again creates a new texture.

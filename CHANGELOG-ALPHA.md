@@ -508,7 +508,7 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 The last consumer releases playback, HLS and the cached texture. Provided media streams retain
 ownership of their tracks.
 
-**Files changed:** `VideoTexture.tsx`, `VideoTexture.docs.mdx`, `docs/loaders/video-texture.mdx`, `test/browser/VideoTexture.test.tsx`
+**Files changed:** `VideoTexture.tsx`, `VideoTexture.docs.mdx`, `docs/loaders/video-texture.mdx`, `docs/loaders/video-texture-use-video-texture.mdx`, and `test/browser/VideoTexture.test.tsx`
 
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 

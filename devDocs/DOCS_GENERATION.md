@@ -181,11 +181,24 @@ More hand-written documentation...
 | `{/* AUTO:props */}`       | Props table generated from types  |
 | `{/* AUTO:all */}`         | All of the above in default order |
 
+## WebGL and WebGPU Implementations
+
+`src/legacy/` (WebGL) and `src/webgpu/` (WebGPU) can each implement a component under the same name. The component still gets one page:
+
+1. The page goes in the docs category of the component's first implementation, in the order of `renderers` in `scripts/docs-config.js` (WebGPU, then WebGL). It opens with the description and examples of the first implementation with docs. An implementation only counts as documented when react-docgen finds the component itself, not another export of its file.
+2. A `## WebGPU` and a `## WebGL` section follow. Each shows the `Canvas` and drei entry to import, then whatever that implementation documents beyond the top of the page: a different description, or examples the page does not show yet.
+3. A renderer without an implementation gets a section only when `component-overrides.json` classifies the component `wont-port`. The section gives the reason.
+4. A `.docs.mdx` template next to either implementation is the page's template, and the renderer sections are appended after it.
+
+A component in only one of the two trees gets the same sections, so its page says which entry it ships from.
+
+The run stops with an error, before any page is written, when two sources would write one page: two components with the same output path, two implementations of a component for one renderer, or a template next to both implementations. Two cases are left out on purpose. `legacy/Portal` is not exported by `/legacy` (see `undocumentedFolders`), and a file that only re-exports from `#drei-platform`, like the root `Points` and `Outlines`, is documented through its implementations.
+
 ## Configuration
 
 ### Category Mappings
 
-Component categories are mapped to doc folders in `scripts/docs-config.ts`:
+Component categories are mapped to doc folders in `scripts/docs-config.js`:
 
 ```ts
 export const docCategories: Record<string, string> = {
@@ -399,6 +412,6 @@ yarn docs:generate
 ## Related Files
 
 - `scripts/generate-docs.ts` - Main generation script
-- `scripts/docs-config.ts` - Configuration and mappings
+- `scripts/docs-config.js` - Configuration and mappings
 - `docs/` - Generated MDX output directory (gitignored)
 - `.github/workflows/docs.yml` - CI workflow that generates and deploys docs

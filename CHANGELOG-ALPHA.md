@@ -247,6 +247,23 @@ materials, so it is in core and works on both renderers; no dependency is added.
 
 ### Internal
 
+#### The docs generator covers `legacy/` and `webgpu/`, one page per component (#2812)
+
+`scripts/docs-config.js` listed a `web` tier that does not exist and left out `legacy` and `webgpu`, so
+no component in either tree was documented. Both are now. A component implemented for both renderers
+gets one page: its description and examples, then a WebGPU and a WebGL section with the `Canvas` and
+drei entry to import, plus anything that implementation documents differently. A renderer the
+component is `wont-port` for shows the reason from `component-overrides.json`.
+
+Every collision still fails the run before any page is written; the one shared page allowed is a
+component's two renderer implementations, and two implementations or docs templates for one renderer
+fail too. `legacy/Portal`, which `/legacy` does not export, gets no page, and the root files that only
+re-export `#drei-platform` (`Points`, `PointMaterial`, `Outlines`, `Trail`) are documented through
+their implementations. The generator also documents the export a file is named after rather than its
+first one, which fixes seven pages that documented a helper, such as `CubeCamera` as `useCubeCamera`.
+
+**Files changed:** `scripts/generate-docs.ts`, `scripts/docs-config.js`, `devDocs/DOCS_GENERATION.md`
+
 #### Story and browser tests can run on a real WebGPU backend
 
 Headless Chromium exposes no WebGPU adapter by default, so the story suite ran `WebGPURenderer` on

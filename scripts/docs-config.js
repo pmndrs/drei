@@ -28,7 +28,19 @@ export const docCategories = {
 }
 
 // Tiers to process (folders under src/)
-export const tiers = ['core', 'web', 'external', 'experimental']
+export const tiers = ['core', 'legacy', 'webgpu', 'external', 'experimental']
+
+// Renderers --------------------------------------
+// legacy/ and webgpu/ implement a component once per renderer. Each such component gets one page,
+// with a section per renderer in this order, in the docs category of the first implementation it has.
+export const renderers = {
+  webgpu: { label: 'WebGPU', fiber: '@react-three/fiber', drei: '@react-three/drei/webgpu' },
+  legacy: { label: 'WebGL', fiber: '@react-three/fiber/legacy', drei: '@react-three/drei/legacy' },
+}
+
+// Folders their entry does not export, so they get no page. src/legacy/index.ts leaves Portal out:
+// core's Hud, RenderCubeTexture and RenderTexture are the public ones.
+export const undocumentedFolders = ['legacy/Portal']
 
 // Injection Tags --------------------------------------
 // Tags that can be used in .docs.mdx templates to inject auto-generated content
@@ -45,6 +57,7 @@ export const paths = {
   src: path.resolve(__dirname, '../src'),
   docs: path.resolve(__dirname, '../docs'),
   scripts: __dirname,
+  componentOverrides: path.resolve(__dirname, '../component-overrides.json'),
 }
 
 // Badge Templates --------------------------------------

@@ -245,6 +245,17 @@ materials, so it is in core and works on both renderers; no dependency is added.
 `src/core/Gizmos/useHelper/useHelper.tsx`, `test/browser/Raycaster.test.tsx` (new),
 `examples/src/demos/componentRegistry.tsx`, `component-status.json`, `component-status.generated.ts`
 
+### Fixes
+
+#### `cross-env` is no longer installed with drei
+
+`cross-env` was listed in `dependencies`, so every install of drei also installed it and its
+`cross-spawn` dependency. Only drei's own Storybook and story-test scripts use it; the published
+code never imports it. It moves to `devDependencies`, which `yarn copy` already strips from
+`dist/package.json`.
+
+**Files changed:** `package.json`
+
 ### Internal
 
 #### Story and browser tests can run on a real WebGPU backend

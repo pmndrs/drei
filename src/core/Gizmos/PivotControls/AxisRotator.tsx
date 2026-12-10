@@ -68,7 +68,6 @@ export const AxisRotator: React.FC<{ dir1: THREE.Vector3; dir2: THREE.Vector3; a
     rotationLimits,
     annotations,
     annotationsClass,
-    depthTest,
     scale,
     lineWidth,
     fixed,
@@ -265,7 +264,6 @@ export const AxisRotator: React.FC<{ dir1: THREE.Vector3; dir2: THREE.Vector3; a
       <Line
         transparent
         raycast={() => null}
-        depthTest={depthTest}
         points={arc}
         lineWidth={lineWidth}
         side={THREE.DoubleSide}

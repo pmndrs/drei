@@ -47,7 +47,6 @@ export const ScalingSphere: React.FC<{ direction: THREE.Vector3; axis: 0 | 1 | 2
     scaleLimits,
     annotations,
     annotationsClass,
-    depthTest,
     scale,
     lineWidth,
     fixed,
@@ -214,14 +213,7 @@ export const ScalingSphere: React.FC<{ direction: THREE.Vector3; axis: 0 | 1 | 2
         )}
         <mesh ref={meshRef} position={[0, position, 0]} renderOrder={renderOrder} userData={userData}>
           <sphereGeometry args={[radius, 12, 12]} />
-          <meshBasicMaterial
-            transparent
-            depthTest={depthTest}
-            color={color}
-            opacity={opacity}
-            polygonOffset
-            polygonOffsetFactor={-10}
-          />
+          <meshBasicMaterial transparent color={color} opacity={opacity} polygonOffset polygonOffsetFactor={-10} />
         </mesh>
       </group>
     </group>

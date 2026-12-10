@@ -88,7 +88,7 @@ export type PivotControlsProps = {
   onDragEnd?: (props: OnDragProps) => void
   /** Hover event, fired when pointer enters/exits a gizmo component */
   onHover?: (props: OnHoverProps) => void
-  /** Set this to false if you want the gizmo to be visible through faces */
+  /** Set this to false if you want the gizmo to be visible through faces. Gizmo parts still occlude each other. */
   depthTest?: boolean
   renderOrder?: number
   opacity?: number
@@ -277,7 +277,6 @@ export const PivotControls: ForwardRefComponent<PivotControlsProps, THREE.Group>
         scale,
         lineWidth,
         fixed,
-        depthTest,
         renderOrder,
         userData: mergedUserData,
         annotations,
@@ -293,7 +292,6 @@ export const PivotControls: ForwardRefComponent<PivotControlsProps, THREE.Group>
         translationLimits,
         rotationLimits,
         scaleLimits,
-        depthTest,
         scale,
         lineWidth,
         fixed,
@@ -338,6 +336,25 @@ export const PivotControls: ForwardRefComponent<PivotControlsProps, THREE.Group>
         state.invalidate()
       }
     })
+
+    useFrame(
+      (state) => {
+        // depthTest={false} means "draw through scene geometry", not "disable depth
+        // among gizmo parts". The main pass already drew the gizmo with depth
+        // testing on (so its own arcs occlude each other). Clear depth and draw
+        // it again so scene meshes cannot cover it. Same idea as Hud.
+        if (depthTest !== false) return
+        const gizmo = gizmoRef.current
+        if (!gizmo || !visible || !enabled) return
+        const renderer = state.renderer
+        const autoClear = renderer.autoClear
+        renderer.autoClear = false
+        renderer.clearDepth()
+        renderer.render(gizmo, state.camera)
+        renderer.autoClear = autoClear
+      },
+      { after: 'render', priority: 1 }
+    )
 
     React.useImperativeHandle(fRef, () => ref.current, [])
 

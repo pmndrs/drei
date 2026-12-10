@@ -45,7 +45,6 @@ export const AxisArrow: React.FC<{ direction: THREE.Vector3; axis: 0 | 1 | 2 }> 
     translationLimits,
     annotations,
     annotationsClass,
-    depthTest,
     scale,
     lineWidth,
     fixed,
@@ -194,7 +193,6 @@ export const AxisArrow: React.FC<{ direction: THREE.Vector3; axis: 0 | 1 | 2 }> 
         <Line
           transparent
           raycast={() => null}
-          depthTest={depthTest}
           points={[0, 0, 0, 0, cylinderLength, 0] as any}
           lineWidth={lineWidth}
           side={THREE.DoubleSide}
@@ -209,7 +207,6 @@ export const AxisArrow: React.FC<{ direction: THREE.Vector3; axis: 0 | 1 | 2 }> 
           <coneGeometry args={[coneWidth, coneLength, 24, 1]} />
           <meshBasicMaterial
             transparent
-            depthTest={depthTest}
             color={color_}
             opacity={opacity}
             polygonOffset

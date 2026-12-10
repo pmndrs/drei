@@ -502,6 +502,13 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### Preserve custom render output beneath Hud and GizmoHelper (#2820, #2402)
+
+HUD layers draw after the render phase, clear only depth, and stack in increasing `renderPriority` order.
+A HUD no longer renders the main scene again after postprocessing draws it.
+
+**Files changed:** `Hud.tsx`, `docs/portals/hud.mdx`, `docs/gizmos/gizmo-helper.mdx`, `test/browser/Hud.test.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

@@ -1,6 +1,6 @@
 ---
 title: VideoTexture / useVideoTexture
-sourcecode: src/core/Loaders/VideoTexture/VideoTexture.tsx
+sourcecode: src/core/Textures/VideoTexture/VideoTexture.tsx
 ---
 
 [![](https://img.shields.io/badge/-storybook-%23ff69b4)](https://drei.pmnd.rs/?path=/story/loaders-usevideotexture--usevideotexture-st)
@@ -23,7 +23,19 @@ const texture = useVideoTexture("/video.mp4")
 return (
   <mesh>
     <meshBasicMaterial map={texture} toneMapped={false} />
+  </mesh>
+)
 ```
+
+## Sharing and cleanup
+
+Consumers using the same URL or the same `MediaStream` instance share a video texture within the same Drei entry.
+Unmounting one consumer leaves the shared video and texture available to the others. When the last
+consumer unmounts, Drei stops playback, releases the video and texture, and clears the cached entry.
+Mounting that source again creates a new texture.
+
+If you provide a `MediaStream`, Drei detaches it during cleanup. Your app owns its tracks
+and decides when to stop them.
 
 ## `MediaStream`
 

@@ -897,6 +897,25 @@ although sizes hold one value per point.
 
 **Files changed:** `src/legacy/Geometry/Points/Points.tsx`
 
+#### `meshBounds` reports hits in world space
+
+`meshBounds` intersected the ray with the bounding box in the mesh's local space and reported that
+local point as `e.point`, with `e.distance` measured from it to the world-space ray origin. A box at
+x = 5 hit by a ray from (5, 0, 10) reported (0, 0, 0.5) and 10.74 instead of (5, 0, 0.5) and 9.5,
+and two boxes 5 apart on one ray both reported 9.5. r3f orders hits by distance, so the farther mesh
+could get the event first. While `geometry.boundingBox` was still null, as three leaves it until
+something computes it, the box test was skipped: a ray through the bounding sphere that missed the
+box still hit, and every hit's point was whatever the previous call had left in a shared vector.
+
+It now computes a missing bounding box, maps the hit through `matrixWorld` and measures the distance
+in world space, as `Mesh.raycast` does. Like `Mesh.raycast`, it also drops hits closer than
+`raycaster.near` or farther than `raycaster.far`. Code that relied on the old local point can get it
+with `e.object.worldToLocal(e.point.clone())`. The new test runs under `yarn test:canary` (#2802).
+
+**Files changed:** `src/core/Performance/meshBounds/meshBounds.tsx`,
+`src/core/Performance/meshBounds/meshBounds.test.ts` (new), `vitest.config.ts`,
+`component-status.json`, `component-status.generated.ts`
+
 ### Fixes
 
 #### Offscreen passes keep the caller's render target; finite and on-demand captures display (#2876, #2884)

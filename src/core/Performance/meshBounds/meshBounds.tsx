@@ -26,10 +26,15 @@ export function meshBounds(raycaster: Raycaster, intersects: Intersection[]) {
   if (raycaster.ray.intersectsSphere(_sphere) === false) return
   _inverseMatrix.copy(matrixWorld).invert()
   _ray.copy(raycaster.ray).applyMatrix4(_inverseMatrix)
-  // Check boundingBox before continuing
-  if (geometry.boundingBox !== null && _ray.intersectBox(geometry.boundingBox, _vA) === null) return
+  // The box test is the hit test here, so unlike in Mesh.raycast it cannot be skipped
+  if (geometry.boundingBox === null) geometry.computeBoundingBox()
+  if (_ray.intersectBox(geometry.boundingBox, _vA) === null) return
+  // The hit is in local space; report it in world space, as Mesh.raycast does
+  _vA.applyMatrix4(matrixWorld)
+  const distance = raycaster.ray.origin.distanceTo(_vA)
+  if (distance < raycaster.near || distance > raycaster.far) return
   intersects.push({
-    distance: _vA.distanceTo(raycaster.ray.origin),
+    distance,
     point: _vA.clone(),
     object: this,
   })

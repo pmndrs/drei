@@ -502,6 +502,23 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### `PivotControls` `depthTest={false}` no longer lets rotation arcs paint over each other (#2766)
+
+`depthTest={false}` is supposed to keep the gizmo visible through scene geometry.
+It did that by turning depth testing off on every gizmo material, so the three
+rotation arcs overwrote each other in screen space instead of occluding by depth.
+Giving each rotator its own `renderOrder` would only pick which arc wins.
+
+When `depthTest` is false the gizmo still depth-tests its own parts in the main
+pass, then draws again after `clearDepth()` so scene meshes cannot cover it.
+
+**Files changed:** `src/core/Gizmos/PivotControls/index.tsx`,
+`src/core/Gizmos/PivotControls/AxisRotator.tsx`,
+`src/core/Gizmos/PivotControls/AxisArrow.tsx`,
+`src/core/Gizmos/PivotControls/PlaneSlider.tsx`,
+`src/core/Gizmos/PivotControls/ScalingSphere.tsx`,
+`src/core/Gizmos/PivotControls/PivotControls.stories.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

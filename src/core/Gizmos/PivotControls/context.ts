@@ -38,7 +38,6 @@ export type PivotContext = {
   scale: number
   lineWidth: number
   fixed: boolean
-  depthTest: boolean
   renderOrder: number
   userData?: { [key: string]: any }
   annotations?: boolean

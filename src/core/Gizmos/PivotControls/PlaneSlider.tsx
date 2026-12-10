@@ -41,7 +41,6 @@ export const PlaneSlider: React.FC<{ dir1: THREE.Vector3; dir2: THREE.Vector3; a
     translationLimits,
     annotations,
     annotationsClass,
-    depthTest,
     scale,
     lineWidth,
     fixed,
@@ -230,7 +229,6 @@ export const PlaneSlider: React.FC<{ dir1: THREE.Vector3; dir2: THREE.Vector3; a
           <planeGeometry />
           <meshBasicMaterial
             transparent
-            depthTest={depthTest}
             color={color}
             polygonOffset
             polygonOffsetFactor={-10}
@@ -241,7 +239,6 @@ export const PlaneSlider: React.FC<{ dir1: THREE.Vector3; dir2: THREE.Vector3; a
         <Line
           position={[-length / 2, -length / 2, 0]}
           transparent
-          depthTest={depthTest}
           points={points}
           lineWidth={lineWidth}
           color={color as any}

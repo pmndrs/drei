@@ -11,12 +11,18 @@ import type { OnHoverProps } from './context'
 import { Line as LegacyLine } from '@legacy/Geometry/Line'
 import { Line as WebGPULine } from '@webgpu/Geometry/Line'
 
+const defaultCameraPosition = new Vector3(0, 0, 2.5)
+
 export default {
   title: 'Gizmos/PivotControls',
   component: PivotControls,
   decorators: [
     (Story, context) => (
-      <Setup renderer={context.globals.renderer} cameraPosition={new Vector3(0, 0, 2.5)}>
+      <Setup
+        renderer={context.globals.renderer}
+        cameraPosition={context.parameters.cameraPosition ?? defaultCameraPosition}
+        cameraFov={context.parameters.cameraFov ?? 75}
+      >
         <Story />
       </Setup>
     ),
@@ -140,4 +146,27 @@ function OnHoverScene() {
 export const OnHoverSt = {
   render: () => <OnHoverScene />,
   name: 'OnHover',
+} satisfies Story
+
+function DepthTestFalseArcsScene(props: React.ComponentProps<typeof PivotControls>) {
+  const LineComponent = useLineComponent()
+  return (
+    <>
+      <PivotControls depthTest={false} disableSliders scale={0.6} annotations LineComponent={LineComponent} {...props}>
+        <Box>
+          <meshStandardMaterial />
+        </Box>
+      </PivotControls>
+      <directionalLight position={[10, 10, 5]} />
+    </>
+  )
+}
+
+export const DepthTestFalseArcsSt = {
+  render: (args) => <DepthTestFalseArcsScene {...args} />,
+  name: 'DepthTest false (isometric arcs)',
+  parameters: {
+    cameraPosition: new Vector3(1.5, 1.3, 1.5),
+    cameraFov: 50,
+  },
 } satisfies Story

@@ -13,7 +13,7 @@
     "webgpuCopies": 0,
     "agnosticButNot": 0,
     "withTestFile": 56,
-    "withRealTest": 3,
+    "withRealTest": 4,
     "withDocs": 49,
     "agentOk": 1,
     "humanOnly": 0
@@ -4934,7 +4934,7 @@
       },
       "story": false,
       "test": true,
-      "testAsserts": false,
+      "testAsserts": true,
       "exercised": false,
       "docs": false,
       "webgpuIsCopy": false,

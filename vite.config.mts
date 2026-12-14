@@ -90,7 +90,7 @@ export default defineConfig({
         },
         test: {
           name: 'browser',
-          include: ['test/browser/**/*.test.{ts,tsx}'],
+          include: ['test/browser/**/*.test.{ts,tsx}', 'src/core/UI/useCursor/useCursor.test.ts'],
           browser: {
             enabled: true,
             headless: true,

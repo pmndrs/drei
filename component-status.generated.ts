@@ -159,7 +159,7 @@ export const componentStatus: Record<string, ComponentStatus> = {
   "useAspect": {"name":"useAspect","category":"UI","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "useBoxProjectedEnv": {"name":"useBoxProjectedEnv","category":"Staging","classification":"wont-port","rendererSupport":"legacy-only","story":false,"test":true,"testAsserts":false,"docs":false,"legacy":true,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":"Implemented by patching a built-in material's GLSL through onBeforeCompile. TSL has no onBeforeCompile equivalent; box-projected environment mapping on WebGPU would be a new node-based implementation, not a port."},
   "useContextBridge": {"name":"useContextBridge","category":"Helpers","classification":"agnostic","rendererSupport":"universal","story":true,"test":false,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
-  "useCursor": {"name":"useCursor","category":"UI","classification":"agnostic","rendererSupport":"universal","story":false,"test":true,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
+  "useCursor": {"name":"useCursor","category":"UI","classification":"agnostic","rendererSupport":"universal","story":false,"test":true,"testAsserts":true,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "useCustomRaycast": {"name":"useCustomRaycast","category":"Portal","classification":"agnostic","rendererSupport":"universal","story":true,"test":true,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "useDepthBuffer": {"name":"useDepthBuffer","category":"Helpers","classification":"agnostic","rendererSupport":"universal","story":false,"test":false,"testAsserts":false,"docs":false,"legacy":true,"webgpu":true,"webgpuStory":false,"webgpuExercised":true,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
   "useEnvironment": {"name":"useEnvironment","category":"Staging","classification":"agnostic","rendererSupport":"universal","story":false,"test":true,"testAsserts":false,"docs":false,"legacy":false,"webgpu":false,"webgpuStory":false,"webgpuExercised":false,"webgpuIsCopy":false,"agnosticButNot":false,"legacyStory":false,"assignee":null,"reason":null},
@@ -193,7 +193,7 @@ export const componentStatusTotals = {
   "webgpuCopies": 0,
   "agnosticButNot": 0,
   "withTestFile": 56,
-  "withRealTest": 3,
+  "withRealTest": 4,
   "withDocs": 49,
   "agentOk": 1,
   "humanOnly": 0

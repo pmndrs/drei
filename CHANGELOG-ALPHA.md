@@ -247,6 +247,17 @@ materials, so it is in core and works on both renderers; no dependency is added.
 
 ### Internal
 
+#### WebGPU `Caustics` drops its unused `computeRefractedRay` helper (#2810)
+
+The helper was defined and never called. Refraction was not missing: the caustics shader already
+inlines the legacy `totalInternalReflection` steps for all four samples (`refract(lightDir, normal,
+1.0 / ior)`, origin offset along the refracted ray, plane intersection), and the component assigns
+`ior` / `backsideIOR` to the material before the front/back passes. The dead helper — which also
+discarded the ray direction the plane intersection needs — is removed, and the inline site now notes
+the equivalence. No behaviour change.
+
+**Files changed:** `src/webgpu/Effects/Caustics/Caustics.tsx`, `CHANGELOG-ALPHA.md`
+
 #### Story and browser tests can run on a real WebGPU backend
 
 Headless Chromium exposes no WebGPU adapter by default, so the story suite ran `WebGPURenderer` on

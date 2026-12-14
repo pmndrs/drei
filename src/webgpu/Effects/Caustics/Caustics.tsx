@@ -214,30 +214,6 @@ export class CausticsMaterial extends withUniforms(MeshBasicNodeMaterial, {
       return negate(add(dot(ro, planeN), planeD)).div(dot(rd, planeN))
     })
 
-    //* Helper: Compute refracted ray --
-    const computeRefractedRay = Fn(
-      ({
-        originPos,
-        lightD,
-        surfacePos,
-        surfaceNormal,
-        iorVal,
-      }: {
-        originPos: any
-        lightD: any
-        surfacePos: any
-        surfaceNormal: any
-        iorVal: any
-      }) => {
-        // Refract light direction through surface
-        const rayDir = refract(lightD, surfaceNormal, div(float(1.0), iorVal))
-        // Offset origin slightly along refracted direction to avoid self-intersection
-        // The untyped function inputs require an explicit vec3 result.
-        const rayOrigin = add(surfacePos, mul(rayDir, 0.1)) as unknown as THREE.Node<'vec3'>
-        return vec4(rayOrigin, 0.0).setW(float(0.0)) // Pack origin, we'll compute dir separately
-      }
-    )
-
     //* Main Fragment Shader --
     this.colorNode = Fn(() => {
       const baseUv = uv()
@@ -287,7 +263,10 @@ export class CausticsMaterial extends withUniforms(MeshBasicNodeMaterial, {
       const originPos3 = worldPosFromDepth({ depth: float(0.0), coord: uv3 }) as unknown as THREE.Node<'vec3'>
       const originPos4 = worldPosFromDepth({ depth: float(0.0), coord: uv4 }) as unknown as THREE.Node<'vec3'>
 
-      // Compute refracted ray directions
+      // Compute refracted ray directions. This inlines the legacy shader's
+      // totalInternalReflection: refract the light direction by 1 / ior, then offset the
+      // ray origin along the result below. The component assigns `ior` for the front pass
+      // and `backsideIOR` for the back pass, so both props reach this uniform.
       const rayDir1 = refract(lightDir, normal1, div(float(1.0), ior))
       const rayDir2 = refract(lightDir, normal2, div(float(1.0), ior))
       const rayDir3 = refract(lightDir, normal3, div(float(1.0), ior))

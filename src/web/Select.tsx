@@ -3,6 +3,7 @@ import * as THREE from 'three'
 import { SelectionBox } from 'three-stdlib'
 import { ThreeElements, useThree } from '@react-three/fiber'
 import { shallow } from 'zustand/shallow'
+import { ForwardRefComponent } from '../helpers/ts-utils'
 
 const context = /* @__PURE__ */ React.createContext<THREE.Object3D[]>([])
 
@@ -23,17 +24,23 @@ export type SelectProps = Omit<ThreeElements['group'], 'ref'> & {
   filter?: (selected: THREE.Object3D[]) => THREE.Object3D[]
 }
 
-export function Select({
-  box,
-  multiple,
-  children,
-  onChange,
-  onChangePointerUp,
-  border = '1px solid #55aaff',
-  backgroundColor = 'rgba(75, 160, 255, 0.1)',
-  filter: customFilter = (item) => item,
-  ...props
-}: SelectProps) {
+export const Select: ForwardRefComponent<SelectProps, THREE.Group> = /* @__PURE__ */ React.forwardRef<
+  THREE.Group,
+  SelectProps
+>(function Select(
+  {
+    box,
+    multiple,
+    children,
+    onChange,
+    onChangePointerUp,
+    border = '1px solid #55aaff',
+    backgroundColor = 'rgba(75, 160, 255, 0.1)',
+    filter: customFilter = (item) => item,
+    ...props
+  },
+  fref
+) {
   const [downed, down] = React.useState(false)
   const { setEvents, camera, raycaster, gl, controls, size, get } = useThree()
   const [hovered, hover] = React.useState(false)
@@ -60,6 +67,7 @@ export function Select({
   const onPointerMissed = React.useCallback((e) => !hovered && dispatch({}), [hovered])
 
   const ref = React.useRef<THREE.Group>(null!)
+  React.useImperativeHandle(fref, () => ref.current, [])
   React.useEffect(() => {
     if (!box || !multiple) return
 
@@ -169,7 +177,7 @@ export function Select({
       <context.Provider value={active}>{children}</context.Provider>
     </group>
   )
-}
+})
 
 // The return type is explicitly declared here because otherwise TypeScript will emit `THREE.Object3D<THREE.Event>[]`.
 // The meaning of the generic parameter for `Object3D` was changed in r156, so it should not be included so that it

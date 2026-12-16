@@ -208,6 +208,18 @@ for a click selection now gets the same array from each.
 
 **Files changed:** `src/core/UI/Select/Select.tsx`, `test/browser/Select.test.tsx` (new)
 
+#### `ScreenSizer` applies `scale` once, not twice
+
+`calculateScaleFactor` already returns the world size for `scale` pixels, but `ScreenSizer`
+multiplied by `scale` again, so the applied size grew with the square of `scale`: `scale={2}`
+rendered 4x the `scale={1}` size and `scale={10}` rendered 100x. It now applies the factor as
+returned, like `PivotControls`, so `scale={n}` is n times the `scale={1}` size. `scale={1}` (the
+default) is unchanged; code that compensated for the square should pass the intended linear value.
+
+**Files changed:** `src/core/Staging/ScreenSizer/ScreenSizer.tsx`,
+`src/core/Staging/ScreenSizer/ScreenSizer.test.ts` (new), `vitest.config.ts`,
+`component-status.json`, `component-status.generated.ts`
+
 ### Features
 
 #### `Points` on WebGPU can be frustum culled on the bounds of its points

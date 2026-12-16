@@ -34,7 +34,7 @@ export const ScreenSizer: ForwardRefComponent<ScreenSizerProps, Object3D> = /* @
     const obj = container.current
     if (!obj) return
     const sf = calculateScaleFactor(obj.getWorldPosition(worldPos), scale, state.camera, state.size)
-    obj.scale.setScalar(sf * scale)
+    obj.scale.setScalar(sf)
   })
 
   return <object3D ref={container} {...props} />

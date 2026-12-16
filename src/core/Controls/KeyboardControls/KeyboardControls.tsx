@@ -117,35 +117,55 @@ export function KeyboardControls({ map, children, onChange, domElement }: Keyboa
         if (onChange) onChange(name, value, api[1]())
       },
     }))
-    const keyMap = config.reduce((out, { keys, fn, up = true }) => {
-      keys.forEach((key) => (out[key] = { fn, pressed: false, up }))
-      return out
-    }, {})
+    // An action is pressed while at least one of its keys is held, so track
+    // the held keys per action and only fire on transitions. One key may
+    // drive several actions.
+    type Action = { fn: (value: boolean) => void; up: boolean; held: Set<string> }
+    const actions: Action[] = config.map(({ fn, up = true }) => ({ fn, up, held: new Set() }))
+    const keyMap = config.reduce(
+      (out, { keys }, index) => {
+        keys.forEach((key) => {
+          ;(out[key] ??= []).push(actions[index])
+        })
+        return out
+      },
+      {} as Record<string, Action[]>
+    )
 
-    const downHandler = ({ key, code }: KeyboardEvent) => {
-      const obj = keyMap[key] || keyMap[code]
-      if (!obj) return
-      const { fn, pressed, up } = obj
-      obj.pressed = true
-      if (up || !pressed) fn(true)
+    const match = ({ key, code }: KeyboardEvent) => {
+      if (keyMap[key]) return { id: key, matched: keyMap[key] }
+      if (keyMap[code]) return { id: code, matched: keyMap[code] }
+      return null
     }
 
-    const upHandler = ({ key, code }: KeyboardEvent) => {
-      const obj = keyMap[key] || keyMap[code]
-      if (!obj) return
-      const { fn, up } = obj
-      obj.pressed = false
-      if (up) fn(false)
+    const downHandler = (event: KeyboardEvent) => {
+      const result = match(event)
+      if (!result) return
+      result.matched.forEach((action) => {
+        const wasPressed = action.held.size > 0
+        action.held.add(result.id)
+        if (!wasPressed) action.fn(true)
+      })
+    }
+
+    const upHandler = (event: KeyboardEvent) => {
+      const result = match(event)
+      if (!result) return
+      result.matched.forEach((action) => {
+        action.held.delete(result.id)
+        if (action.up && action.held.size === 0) action.fn(false)
+      })
     }
 
     const blurHandler = () => {
       // Reset all keys to unpressed when window loses focus
+      actions.forEach((action) => {
+        const wasPressed = action.held.size > 0
+        action.held.clear()
+        if (wasPressed && action.up) action.fn(false)
+      })
       const resetState = map.reduce((prev, cur) => ({ ...prev, [cur.name]: false }), {} as KeyboardControlsState)
       set(resetState)
-      // Reset pressed state in keyMap
-      Object.values(keyMap).forEach((obj: any) => {
-        obj.pressed = false
-      })
     }
 
     const source = domElement || window

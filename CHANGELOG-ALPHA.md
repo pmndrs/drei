@@ -245,6 +245,19 @@ materials, so it is in core and works on both renderers; no dependency is added.
 `src/core/Gizmos/useHelper/useHelper.tsx`, `test/browser/Raycaster.test.tsx` (new),
 `examples/src/demos/componentRegistry.tsx`, `component-status.json`, `component-status.generated.ts`
 
+### Bug Fixes
+
+#### `KeyboardControls` stays pressed while any mapped key is held
+
+With `forward: ['ArrowUp', 'KeyW']`, holding both keys and releasing one cleared the action while
+the other was still held. Held keys are now tracked per action and `onChange` fires only on
+transitions, so key repeat no longer re-fires and one key can drive several actions. Window blur
+now also reports the release through `onChange`.
+
+**Files changed:** `src/core/Controls/KeyboardControls/KeyboardControls.tsx`,
+`src/core/Controls/KeyboardControls/KeyboardControls.test.ts` (new), `vitest.config.ts`,
+`component-status.json`, `component-status.generated.ts`
+
 ### Internal
 
 #### Story and browser tests can run on a real WebGPU backend

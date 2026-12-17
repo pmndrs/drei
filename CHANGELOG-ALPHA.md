@@ -912,6 +912,9 @@ in world space, as `Mesh.raycast` does. Like `Mesh.raycast`, it also drops hits 
 `raycaster.near` or farther than `raycaster.far`. Code that relied on the old local point can get it
 with `e.object.worldToLocal(e.point.clone())`. The new test runs under `yarn test:canary` (#2802).
 
+The bounding sphere check no longer drops rays that hit a sheared box, such as a rotated mesh in a
+non-uniformly scaled parent: the sphere was scaled by the longest axis, which is too little under shear.
+
 **Files changed:** `src/core/Performance/meshBounds/meshBounds.tsx`,
 `src/core/Performance/meshBounds/meshBounds.test.ts` (new), `vitest.config.ts`,
 `component-status.json`, `component-status.generated.ts`

@@ -77,6 +77,26 @@ describe('meshBounds', () => {
     expect(hit.distance).toBeCloseTo(exact[0].distance)
   })
 
+  // Mesh.raycast is no reference here: its own sphere check drops this ray
+  it.each([
+    ['stretched', 10],
+    ['mirrored', -10],
+  ])('hits a rotated box that a %s parent shears', (_, scaleX) => {
+    const parent = new THREE.Group()
+    parent.scale.set(scaleX, 1, 1)
+    const mesh = box('box', 0, 0, 0)
+    mesh.rotation.z = Math.PI / 4
+    parent.add(mesh)
+    parent.updateMatrixWorld(true)
+
+    // the box reaches x = 7.07
+    const hits = cast([mesh], [6.8, 0, 10])
+    expect(hits).toHaveLength(1)
+    expect(hits[0].point.toArray()).toEqual(closeTo([6.8, 0, 0.5]))
+    expect(hits[0].distance).toBeCloseTo(9.5)
+    expect(cast([mesh], [7.2, 0, 10])).toHaveLength(0)
+  })
+
   it('drops hits outside raycaster.near and raycaster.far, as Mesh.raycast does', () => {
     const mesh = box('box', 0, 0, 0)
     mesh.geometry.computeBoundingBox()

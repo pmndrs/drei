@@ -12,8 +12,8 @@
     "webgpuExercised": 31,
     "webgpuCopies": 0,
     "agnosticButNot": 0,
-    "withTestFile": 56,
-    "withRealTest": 3,
+    "withTestFile": 57,
+    "withRealTest": 4,
     "withDocs": 49,
     "agentOk": 1,
     "humanOnly": 0
@@ -2492,8 +2492,8 @@
         "experimental": false
       },
       "story": true,
-      "test": false,
-      "testAsserts": false,
+      "test": true,
+      "testAsserts": true,
       "exercised": true,
       "docs": false,
       "webgpuIsCopy": false,
@@ -2501,7 +2501,7 @@
       "coverageByTree": {
         "core": {
           "story": true,
-          "test": false,
+          "test": true,
           "docs": false,
           "exercised": true
         }

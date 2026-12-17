@@ -23,7 +23,8 @@ type KeyEvent = Event & { key: string; code: string }
 function setup(map: { name: string; keys: string[]; up?: boolean }[]) {
   const changes: [string, boolean][] = []
   const domElement = new EventTarget() as HTMLElement
-  ;(globalThis as { window?: EventTarget }).window = new EventTarget()
+  const windowTarget = new EventTarget()
+  ;(globalThis as { window?: EventTarget }).window = windowTarget
   effect = null
   const element = KeyboardControls({
     map,
@@ -39,7 +40,8 @@ function setup(map: { name: string; keys: string[]; up?: boolean }[]) {
     event.code = code
     domElement.dispatchEvent(event)
   }
-  return { getState, changes, dispatch, cleanup }
+  const blur = () => windowTarget.dispatchEvent(new Event('blur'))
+  return { getState, changes, dispatch, blur, cleanup }
 }
 
 describe('KeyboardControls', () => {
@@ -82,5 +84,48 @@ describe('KeyboardControls', () => {
     expect(getState()).toEqual({ forward: true, sprint: true })
     dispatch('keyup', 'w', 'KeyW')
     expect(getState()).toEqual({ forward: false, sprint: false })
+  })
+
+  it('does not emit a release for a keyup with no observed keydown', () => {
+    const { getState, changes, dispatch } = setup([{ name: 'forward', keys: ['KeyW'] }])
+    dispatch('keyup', 'w', 'KeyW')
+    expect(getState().forward).toBe(false)
+    expect(changes).toEqual([])
+
+    // A duplicate keyup after a real press/release is also not a transition.
+    dispatch('keydown', 'w', 'KeyW')
+    dispatch('keyup', 'w', 'KeyW')
+    dispatch('keyup', 'w', 'KeyW')
+    expect(changes).toEqual([
+      ['forward', true],
+      ['forward', false],
+    ])
+  })
+
+  it('does not re-emit a release when keyup arrives after blur', () => {
+    const { getState, changes, dispatch, blur } = setup([{ name: 'forward', keys: ['KeyW'] }])
+    dispatch('keydown', 'w', 'KeyW')
+    blur()
+    blur()
+    // Blur already reported the release; the late keyup must not report it again.
+    dispatch('keyup', 'w', 'KeyW')
+    expect(getState().forward).toBe(false)
+    expect(changes).toEqual([
+      ['forward', true],
+      ['forward', false],
+    ])
+  })
+
+  it('keeps up: false silent on release, blur and stray keyup', () => {
+    const { getState, changes, dispatch, blur } = setup([{ name: 'jump', keys: ['Space'], up: false }])
+    dispatch('keyup', ' ', 'Space')
+    expect(changes).toEqual([])
+    dispatch('keydown', ' ', 'Space')
+    dispatch('keyup', ' ', 'Space')
+    expect(changes).toEqual([['jump', true]])
+    blur()
+    dispatch('keyup', ' ', 'Space')
+    expect(getState().jump).toBe(false)
+    expect(changes).toEqual([['jump', true]])
   })
 })

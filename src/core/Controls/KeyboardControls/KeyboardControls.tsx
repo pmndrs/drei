@@ -152,8 +152,8 @@ export function KeyboardControls({ map, children, onChange, domElement }: Keyboa
       const result = match(event)
       if (!result) return
       result.matched.forEach((action) => {
-        action.held.delete(result.id)
-        if (action.up && action.held.size === 0) action.fn(false)
+        const wasHeld = action.held.delete(result.id)
+        if (wasHeld && action.up && action.held.size === 0) action.fn(false)
       })
     }
 

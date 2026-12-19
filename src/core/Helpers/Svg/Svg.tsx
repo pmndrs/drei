@@ -71,7 +71,7 @@ export const Svg: ForwardRefComponent<SvgProps, Object3D> = /* @__PURE__ */ forw
               {!skipFill &&
                 pathStyle(path)?.fill !== undefined &&
                 pathStyle(path)!.fill !== 'none' &&
-                SVGLoader.createShapes(path).map((shape, s) => (
+                path.toShapes().map((shape, s) => (
                   <mesh key={s} {...fillMeshProps} renderOrder={renderOrder++}>
                     <shapeGeometry args={[shape]} />
                     <meshBasicMaterial

@@ -245,6 +245,19 @@ materials, so it is in core and works on both renderers; no dependency is added.
 `src/core/Gizmos/useHelper/useHelper.tsx`, `test/browser/Raycaster.test.tsx` (new),
 `examples/src/demos/componentRegistry.tsx`, `component-status.json`, `component-status.generated.ts`
 
+### Bug Fixes
+
+#### useIntersect pairs `visible=true` with `false` on unmount and ref detach
+
+`useIntersect` only fired `onChange(false)` from its end-of-frame check, which
+early-returned when the ref was null and never ran at all after unmount. An
+object removed while on screen left consumers stuck at `visible=true`. The
+frame check now fires `false` when the ref detaches while visible, and an
+unmount cleanup does the same.
+
+**Files changed:** `src/core/UI/useIntersect/useIntersect.tsx`,
+`src/core/UI/useIntersect/useIntersect.test.ts`, `vitest.config.ts`
+
 ### Internal
 
 #### Story and browser tests can run on a real WebGPU backend

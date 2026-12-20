@@ -39,7 +39,15 @@ export function useIntersect<T extends Object3D>(onChange: (visible: boolean) =>
   useFrame(
     ({ isLegacy, camera }) => {
       const object = ref.current
-      if (!ref.current) return
+      if (!object) {
+        // Ref detached while visible: pair the earlier `true` with a `false`,
+        // otherwise consumers stay stuck thinking the object is on screen.
+        if (previousStatus.current) {
+          previousStatus.current = false
+          callback.current?.(false)
+        }
+        return
+      }
       // visibility is checked by the onbeforerender in webgl so handled for us
       let visibleNow = currentStatus.current
       let wasVisible = previousStatus.current
@@ -76,5 +84,16 @@ export function useIntersect<T extends Object3D>(onChange: (visible: boolean) =>
       }
     }
   }, [isLegacy])
+
+  // Unmounting while visible never runs another frame, so pair the earlier
+  // `true` with a `false` here instead.
+  React.useEffect(() => {
+    return () => {
+      if (previousStatus.current) {
+        previousStatus.current = false
+        callback.current?.(false)
+      }
+    }
+  }, [])
   return ref
 }

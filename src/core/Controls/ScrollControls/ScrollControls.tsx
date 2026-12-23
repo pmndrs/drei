@@ -174,7 +174,7 @@ export function ScrollControls({
     el[horizontal ? 'scrollLeft' : 'scrollTop'] = 1
 
     const oldTarget = (events.connected || renderer.domElement) as HTMLElement
-    requestAnimationFrame(() => events.connect?.(el))
+    const connectRafId = requestAnimationFrame(() => events.connect?.(el))
     const oldCompute = get().events.compute
     setEvents({
       compute(event: DomEvent, state: RootState) {
@@ -188,6 +188,7 @@ export function ScrollControls({
     })
 
     return () => {
+      cancelAnimationFrame(connectRafId)
       target.removeChild(el)
       setEvents({ compute: oldCompute })
       events.connect?.(oldTarget)

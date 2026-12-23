@@ -1,7 +1,7 @@
 import * as React from 'react'
 import { createPointerEvents, createRoot, useThree, type RootState } from '@react-three/fiber/legacy'
 import { WebGLRenderer } from 'three'
-import { afterEach, beforeEach, expect, test } from 'vitest'
+import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { ScrollControls, useScroll } from '../../src/core/Controls/ScrollControls/ScrollControls'
 
 let container: HTMLDivElement
@@ -60,4 +60,52 @@ test('scroll offset follows the scroll position when the listener attached while
   expect(scroll.el.scrollHeight).toBe(1200)
   scroll.el.scrollTop = 450
   await expect.poll(() => scroll.scroll.current).toBeCloseTo(0.5)
+})
+
+test('cancels pending events.connect animation frame on unmount', async () => {
+  let nextId = 1
+  const pendingRafs = new Map<number, FrameRequestCallback>()
+  const rafSpy = vi.spyOn(window, 'requestAnimationFrame').mockImplementation((cb) => {
+    const id = nextId++
+    pendingRafs.set(id, cb)
+    return id
+  })
+  const cancelSpy = vi.spyOn(window, 'cancelAnimationFrame').mockImplementation((id) => {
+    pendingRafs.delete(id)
+  })
+
+  try {
+    let scroll!: ReturnType<typeof useScroll>
+    let getState!: () => RootState
+    function Capture() {
+      scroll = useScroll()
+      getState = useThree((state) => state.get)
+      return null
+    }
+
+    root.render(
+      <ScrollControls pages={3}>
+        <Capture />
+      </ScrollControls>
+    )
+
+    await expect.poll(() => Boolean(scroll?.el && container.contains(scroll.el))).toBe(true)
+    const detachedEl = scroll.el
+    const get = getState
+    expect(pendingRafs.size).toBeGreaterThan(0)
+
+    // Unmount before the queued requestAnimationFrame fires
+    root.render(null)
+    await expect.poll(() => !container.contains(detachedEl)).toBe(true)
+
+    // Flush any remaining uncancelled callbacks
+    for (const cb of [...pendingRafs.values()]) {
+      cb(performance.now())
+    }
+
+    expect(get().events.connected).not.toBe(detachedEl)
+  } finally {
+    rafSpy.mockRestore()
+    cancelSpy.mockRestore()
+  }
 })

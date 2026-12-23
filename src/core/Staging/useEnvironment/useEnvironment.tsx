@@ -69,6 +69,9 @@ export function useEnvironment({
     }
 
     renderer.domElement.addEventListener('webglcontextlost', clearGainmapTexture, { once: true })
+    return () => {
+      renderer.domElement.removeEventListener('webglcontextlost', clearGainmapTexture)
+    }
   }, [files, renderer.domElement])
 
   const loaderResult: Texture | Texture[] = useLoader(

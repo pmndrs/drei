@@ -12,7 +12,11 @@ type Data = {
 }
 let saveLastTotalLoaded = 0
 
-const useProgress = /* @__PURE__ */ create<Data>((set) => {
+const useProgress = /* @__PURE__ */ create<Data>((setState) => {
+  // Suspense loaders call the manager while a component renders, and React doesn't allow
+  // updating other components at that point. Microtasks run right after, in the same order.
+  const set = (partial: Partial<Data> | ((state: Data) => Partial<Data>)) => queueMicrotask(() => setState(partial))
+
   DefaultLoadingManager.onStart = (item, loaded, total) => {
     set({
       active: true,

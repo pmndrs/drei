@@ -1,0 +1,14 @@
+{
+  "name": "@pmndrs/drei-rounded-box-example",
+  "version": "1.0.0",
+  "description": "RoundedBox example for drei issue 2680 audit slice",
+  "keywords": ["react", "three.js", "drei", "rounded-box"],
+  "main": "src/index.jsx",
+  "dependencies": {
+    "react": "*",
+    "react-dom": "*",
+    "@react-three/fiber": "*",
+    "@react-three/drei": "*",
+    "three": "*"
+  }
+}

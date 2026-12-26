@@ -22,6 +22,8 @@ export type SelectProps = Omit<ThreeElements['group'], 'ref'> & {
   onChangePointerUp?: (selected: THREE.Object3D[]) => void
   /** Optional filter for filtering the selection */
   filter?: (selected: THREE.Object3D[]) => THREE.Object3D[]
+  /** Predicate deciding whether a pointerdown event starts box selection. Default: `(event) => event.shiftKey` */
+  boxTrigger?: (event: PointerEvent) => boolean
 }
 
 /**
@@ -49,6 +51,7 @@ export function Select({
   border = '1px solid #55aaff',
   backgroundColor = 'rgba(75, 160, 255, 0.1)',
   filter: customFilter = (item) => item,
+  boxTrigger,
   ...props
 }: SelectProps) {
   const [downed, down] = React.useState(false)
@@ -78,6 +81,11 @@ export function Select({
     dispatch({ object: customFilter([e.object])[0], shift: multiple && e.shiftKey })
   }, [])
   const onPointerMissed = React.useCallback((e) => !hovered && dispatch({}), [hovered])
+
+  const boxTriggerRef = React.useRef(boxTrigger)
+  React.useEffect(() => {
+    boxTriggerRef.current = boxTrigger
+  }, [boxTrigger])
 
   const ref = React.useRef<THREE.Group>(null!)
   React.useEffect(() => {
@@ -149,8 +157,9 @@ export function Select({
       }
     }
 
-    function pointerDown(event) {
-      if (event.shiftKey) {
+    function pointerDown(event: PointerEvent) {
+      const shouldStart = boxTriggerRef.current ? boxTriggerRef.current(event) : event.shiftKey
+      if (shouldStart) {
         onSelectStart(event)
         prepareRay(event, selBox.startPoint)
       }

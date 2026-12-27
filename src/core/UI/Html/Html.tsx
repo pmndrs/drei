@@ -18,19 +18,12 @@ import { useFrame, useThree } from '@react-three/fiber/extension'
 import { ForwardRefComponent } from '../../../utils/ts-utils'
 import { roundEven } from '../../../utils/roundEven'
 import { roundToPixelRatio } from '../../../utils/generic'
+import { defaultCalculatePosition } from './calculatePosition'
 
 const v1 = /* @__PURE__ */ new Vector3()
 const v2 = /* @__PURE__ */ new Vector3()
 const v3 = /* @__PURE__ */ new Vector3()
 const v4 = /* @__PURE__ */ new Vector2()
-
-function defaultCalculatePosition(el: Object3D, camera: Camera, size: { width: number; height: number }) {
-  const objectPos = v1.setFromMatrixPosition(el.matrixWorld)
-  objectPos.project(camera)
-  const widthHalf = size.width / 2
-  const heightHalf = size.height / 2
-  return [objectPos.x * widthHalf + widthHalf, -(objectPos.y * heightHalf) + heightHalf]
-}
 
 export type CalculatePosition = typeof defaultCalculatePosition
 

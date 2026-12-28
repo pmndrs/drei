@@ -1,5 +1,6 @@
 import * as React from 'react'
 import { Vector3 } from 'three'
+import { useFrame } from '@react-three/fiber/extension'
 import { Meta, StoryObj } from '@storybook/react-vite'
 
 import { Setup } from '@sb/Setup'
@@ -66,4 +67,78 @@ export const FisheyeSt = {
   },
   render: (args) => <FisheyeScene {...args} />,
   name: 'Default',
+} satisfies Story
+
+//* Render checks ==============================
+
+function createRedProbe() {
+  const ctx = Object.assign(document.createElement('canvas'), { width: 80, height: 60 }).getContext('2d', {
+    willReadFrequently: true,
+  })!
+  let frames = 0
+
+  function Probe() {
+    useFrame(
+      ({ renderer }) => {
+        ctx.drawImage(renderer.domElement, 0, 0, 80, 60)
+        frames++
+      },
+      { after: 'render' }
+    )
+    return null
+  }
+
+  async function red() {
+    const deadline = performance.now() + 10000
+    while (frames < 3) {
+      if (performance.now() > deadline) throw new Error(`Fisheye: only ${frames} frame(s) rendered`)
+      await new Promise((resolve) => setTimeout(resolve, 16))
+    }
+    const { data } = ctx.getImageData(0, 0, 80, 60)
+    const count = { left: 0, right: 0 }
+    for (let i = 0; i < data.length; i += 4) {
+      if (data[i] > 150 && data[i + 1] < 100 && data[i + 2] < 100) count[(i / 4) % 80 < 40 ? 'left' : 'right']++
+    }
+    return count
+  }
+
+  return { Probe, red }
+}
+
+const orientation = createRedProbe()
+export const RenderOrientation = {
+  name: 'Render state: not mirrored',
+  render: () => (
+    <>
+      <Fisheye resolution={64}>
+        <mesh position={[3, 0, 0]}>
+          <sphereGeometry />
+          <meshBasicMaterial color="red" />
+        </mesh>
+      </Fisheye>
+      <orientation.Probe />
+    </>
+  ),
+  play: async () => {
+    const { left, right } = await orientation.red()
+    if (left || !right) throw new Error(`Object on the right drew ${left} red pixels left, ${right} right`)
+  },
+} satisfies Story
+
+const noTakeover = createRedProbe()
+export const RenderPriorityZero = {
+  name: 'Render state: renderPriority={0}',
+  render: () => (
+    <>
+      <color attach="background" args={['red']} />
+      <Fisheye resolution={64} renderPriority={0}>
+        <color attach="background" args={['blue']} />
+      </Fisheye>
+      <noTakeover.Probe />
+    </>
+  ),
+  play: async () => {
+    const { left, right } = await noTakeover.red()
+    if (!left || !right) throw new Error('renderPriority={0} left the canvas blank instead of the default render')
+  },
 } satisfies Story

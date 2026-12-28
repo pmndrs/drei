@@ -502,6 +502,17 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### `Fisheye` is no longer mirrored on WebGPU; `renderPriority={0}` renders again (#2824)
+
+On the WebGPU backend `Fisheye` drew its scene mirrored left to right, and pointer events hit the
+mirrored position. three ignores the env map flip `Fisheye` relies on there, so it now mirrors the
+sphere's normals instead. WebGL and `WebGPURenderer`'s WebGL2 fallback were not affected.
+
+`renderPriority={0}` left the canvas blank on both renderers: the disabled render job still turned
+off r3f's own render. It no longer does.
+
+**Files changed:** `src/core/Portal/Fisheye/Fisheye.tsx`, `src/core/Portal/Fisheye/Fisheye.stories.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

@@ -143,6 +143,38 @@ export interface HtmlProps extends Omit<Assign<React.HTMLAttributes<HTMLDivEleme
   receiveShadow?: boolean // Receive shadow for occlusion plane
 }
 
+// Blending overlays share the canvas and can unmount in any order.
+const blendingCanvases = new WeakMap<
+  HTMLCanvasElement,
+  { original: Pick<CSSStyleDeclaration, 'position' | 'pointerEvents' | 'zIndex'>; layers: { zIndex: string }[] }
+>()
+
+function enableBlending(canvas: HTMLCanvasElement, blendingZIndex: number) {
+  const { style } = canvas
+  let state = blendingCanvases.get(canvas)
+  if (!state) {
+    const { position, pointerEvents, zIndex } = style
+    state = { original: { position, pointerEvents, zIndex }, layers: [] }
+    blendingCanvases.set(canvas, state)
+    style.position = 'absolute'
+    style.pointerEvents = 'none'
+  }
+
+  const { layers, original } = state
+  const layer = { zIndex: String(blendingZIndex) }
+  layers.push(layer)
+  style.zIndex = layer.zIndex
+  return () => {
+    layers.splice(layers.indexOf(layer), 1)
+    if (layers.length) {
+      style.zIndex = layers[layers.length - 1].zIndex
+    } else {
+      Object.assign(style, original)
+      blendingCanvases.delete(canvas)
+    }
+  }
+}
+
 export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__ */ React.forwardRef(
   (
     {
@@ -193,19 +225,10 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
       )
     }, [occlude])
 
+    const blendingZIndex = Math.floor(zIndexRange[0] / 2)
     React.useLayoutEffect(() => {
-      const el = gl.domElement as HTMLCanvasElement
-
-      if (occlude && occlude === 'blending') {
-        el.style.zIndex = `${Math.floor(zIndexRange[0] / 2)}`
-        el.style.position = 'absolute'
-        el.style.pointerEvents = 'none'
-      } else {
-        el.style.zIndex = null!
-        el.style.position = null!
-        el.style.pointerEvents = null!
-      }
-    }, [occlude])
+      if (occlude === 'blending') return enableBlending(gl.domElement, blendingZIndex)
+    }, [occlude, gl.domElement, blendingZIndex])
 
     React.useLayoutEffect(() => {
       if (group.current) {
@@ -317,11 +340,10 @@ export const Html: ForwardRefComponent<HtmlProps, HTMLDivElement> = /* @__PURE__
             else el.style.display = visible.current ? 'block' : 'none'
           }
 
-          const halfRange = Math.floor(zIndexRange[0] / 2)
           const zRange = occlude
             ? isRayCastOcclusion //
-              ? [zIndexRange[0], halfRange]
-              : [halfRange - 1, 0]
+              ? [zIndexRange[0], blendingZIndex]
+              : [blendingZIndex - 1, 0]
             : zIndexRange
 
           el.style.zIndex = `${objectZIndex(group.current, camera, zRange)}`

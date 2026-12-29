@@ -73,8 +73,9 @@ export function MeshRefractionMaterial({
   }, [])
 
   useFrame(({ camera }) => {
-    ;(material.current as any)!.viewMatrixInverse = camera.matrixWorld
-    ;(material.current as any)!.projectionMatrixInverse = camera.projectionMatrixInverse
+    if (!material.current) return
+    ;(material.current as any).viewMatrixInverse = camera.matrixWorld
+    ;(material.current as any).projectionMatrixInverse = camera.projectionMatrixInverse
   })
 
   return (

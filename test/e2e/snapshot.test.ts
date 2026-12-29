@@ -37,3 +37,23 @@ test('should match previous one', async ({ page }) => {
   // 👁️
   await expect($canvas).toHaveScreenshot({ maxDiffPixels: 20 })
 })
+
+test('Html restores canvas styles after the last blending overlay unmounts', async ({ page }) => {
+  await waitForServer()
+  await page.goto(host + '#html')
+  const canvas = page.locator('canvas')
+  const next = page.getByRole('button', { name: 'Next' })
+  await expect(canvas).toHaveCSS('z-index', '3')
+  await next.click()
+  await expect(page.getByText('Second')).toBeAttached()
+  await expect(canvas).toHaveCSS('z-index', '200')
+  await next.click()
+  await expect(page.getByText('Regular')).toBeAttached()
+  await expect(canvas).toHaveCSS('pointer-events', 'none')
+  await expect(canvas).toHaveCSS('z-index', '100')
+  await next.click()
+  await expect(page.getByText('First')).not.toBeAttached()
+  await expect(canvas).toHaveCSS('position', 'relative')
+  await expect(canvas).toHaveCSS('z-index', '3')
+  await expect(canvas).toHaveCSS('pointer-events', 'auto')
+})

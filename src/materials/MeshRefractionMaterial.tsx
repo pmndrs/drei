@@ -82,7 +82,7 @@ export const MeshRefractionMaterial = /* @__PURE__ */ shaderMaterial(
   uniform float opacity;
 
   float fresnelFunc(vec3 viewDirection, vec3 worldNormal) {
-    return pow( 1.0 + dot( viewDirection, worldNormal), 10.0 );
+    return pow( max( 0.0, 1.0 + dot( viewDirection, worldNormal ) ), 10.0 );
   }
 
   vec3 totalInternalReflection(vec3 ro, vec3 rd, vec3 normal, float ior, mat4 modelMatrixInverse) {
@@ -92,7 +92,9 @@ export const MeshRefractionMaterial = /* @__PURE__ */ shaderMaterial(
     rayOrigin = vWorldPosition + rayDirection * 0.001;
     rayOrigin = (modelMatrixInverse * vec4(rayOrigin, 1.0)).xyz;
     rayDirection = normalize((modelMatrixInverse * vec4(rayDirection, 0.0)).xyz);
-    for(float i = 0.0; i < bounces; i++) {
+    const int MAX_BOUNCES = 32;
+    for (int i = 0; i < MAX_BOUNCES; i++) {
+      if (float(i) >= bounces) break;
       uvec4 faceIndices = uvec4( 0u );
       vec3 faceNormal = vec3( 0.0, 0.0, 1.0 );
       vec3 barycoord = vec3( 0.0 );

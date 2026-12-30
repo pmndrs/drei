@@ -502,6 +502,15 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### The WebGL `MeshReflectorMaterial` compiles again
+
+Its shader included `tonemapping_pars_fragment`, which three already adds to every material when tone
+mapping is on, so the functions were defined twice. It also called `toneMapping()`, which three
+defines only when tone mapping is on. The material therefore failed to compile with any setting and
+drew nothing. The include is gone and the call sits behind `TONE_MAPPING`.
+
+**Files changed:** `src/legacy/Materials/MeshReflectorMaterial/MeshReflectorMaterialClass.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

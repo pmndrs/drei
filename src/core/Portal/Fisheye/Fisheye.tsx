@@ -43,9 +43,11 @@ export function Fisheye({
   segments = 64,
   children,
   resolution = 896,
+  ref,
   ...props
 }: FisheyeProps) {
   const sphere = React.useRef<THREE.Mesh>(null!)
+  React.useImperativeHandle(ref, () => sphere.current, [])
   const cubeApi = React.useRef<RenderCubeTextureApi>(null!)
 
   // This isn't more than a simple sphere and a fixed orthographic camera
@@ -54,6 +56,7 @@ export function Fisheye({
   // the portals default camera with the <UpdateCubeCamera> component.
 
   const { width, height } = useThree((state) => state.size)
+  const renderer = useThree((state) => state.renderer)
   const [orthoC] = React.useState(() => new THREE.OrthographicCamera())
 
   React.useLayoutEffect(() => {
@@ -65,6 +68,14 @@ export function Fisheye({
     orthoC.bottom = height / -2
     orthoC.updateProjectionMatrix()
   }, [width, height])
+
+  // On the WebGPU backend three ignores `isRenderTargetTexture`, the flag `flip` sets (#2824)
+  React.useLayoutEffect(() => {
+    if (renderer.coordinateSystem !== THREE.WebGPUCoordinateSystem) return
+    const { position, normal } = sphere.current.geometry.attributes
+    for (let i = 0; i < normal.count; i++) normal.setX(i, -position.getX(i))
+    normal.needsUpdate = true
+  }, [renderer, segments])
 
   const radius = (Math.sqrt(width * width + height * height) / 100) * (0.5 + zoom / 2)
   const normal = new THREE.Vector3()
@@ -93,12 +104,8 @@ export function Fisheye({
     [width, height]
   ) // fix things when resized #2165
 
-  useFrame(
-    ({ renderer }) => {
-      if (renderPriority) renderer.render(sphere.current, orthoC)
-    },
-    { phase: 'render' }
-  )
+  // An enabled job in the render phase turns off r3f's own render
+  useFrame(() => renderer.render(sphere.current, orthoC), { phase: 'render', enabled: !!renderPriority })
 
   return (
     <>

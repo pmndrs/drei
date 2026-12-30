@@ -511,6 +511,9 @@ sphere's normals instead. WebGL and `WebGPURenderer`'s WebGL2 fallback were not 
 `renderPriority={0}` left the canvas blank on both renderers: the disabled render job still turned
 off r3f's own render. It no longer does.
 
+Passing a `ref` to `Fisheye` no longer crashes it. The caller's ref replaced the one it uses to render
+its sphere.
+
 **Files changed:** `src/core/Portal/Fisheye/Fisheye.tsx`, `src/core/Portal/Fisheye/Fisheye.stories.tsx`
 
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)

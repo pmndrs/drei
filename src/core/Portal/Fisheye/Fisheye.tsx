@@ -43,9 +43,11 @@ export function Fisheye({
   segments = 64,
   children,
   resolution = 896,
+  ref,
   ...props
 }: FisheyeProps) {
   const sphere = React.useRef<THREE.Mesh>(null!)
+  React.useImperativeHandle(ref, () => sphere.current, [])
   const cubeApi = React.useRef<RenderCubeTextureApi>(null!)
 
   // This isn't more than a simple sphere and a fixed orthographic camera

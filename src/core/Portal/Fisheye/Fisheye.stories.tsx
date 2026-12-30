@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { Vector3 } from 'three'
+import { Mesh, Vector3 } from 'three'
 import { useFrame } from '@react-three/fiber/extension'
 import { Meta, StoryObj } from '@storybook/react-vite'
 
@@ -106,11 +106,12 @@ function createRedProbe() {
 }
 
 const orientation = createRedProbe()
+const fisheyeRef = React.createRef<Mesh>()
 export const RenderOrientation = {
   name: 'Render state: not mirrored',
   render: () => (
     <>
-      <Fisheye resolution={64}>
+      <Fisheye ref={fisheyeRef} resolution={64}>
         <mesh position={[3, 0, 0]}>
           <sphereGeometry />
           <meshBasicMaterial color="red" />
@@ -121,6 +122,7 @@ export const RenderOrientation = {
   ),
   play: async () => {
     const { left, right } = await orientation.red()
+    if (!fisheyeRef.current?.isMesh) throw new Error('Fisheye did not pass its mesh to the ref')
     if (left || !right) throw new Error(`Object on the right drew ${left} red pixels left, ${right} right`)
   },
 } satisfies Story

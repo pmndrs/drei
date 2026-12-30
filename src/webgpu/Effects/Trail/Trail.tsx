@@ -186,6 +186,9 @@ export const Trail: ForwardRefComponent<React.PropsWithChildren<TrailProps>, Lin
     line.material = mat
   }, [line, geo, mat])
 
+  React.useEffect(() => () => geo.dispose(), [geo])
+  React.useEffect(() => () => mat.dispose(), [mat])
+
   return (
     <group>
       {createPortal(<primitive object={line} ref={forwardRef} />, scene)}

@@ -144,7 +144,10 @@ export const MeshPortalMaterial: ForwardRefComponent<PortalProps, ThreeElements[
 
         // Apply the SDF mask only once
         if (blur && ref.current.sdf === null) {
-          const tempMesh = new THREE.Mesh(parent.current.geometry, new THREE.MeshBasicMaterial())
+          const material = ref.current
+          const { sdf: previousSdf, size: previousSize } = material
+          const tempMaterial = new THREE.MeshBasicMaterial()
+          const tempMesh = new THREE.Mesh(parent.current.geometry, tempMaterial)
           const boundingBox = new THREE.Box3().setFromBufferAttribute(
             tempMesh.geometry.attributes.position as THREE.BufferAttribute
           )
@@ -159,11 +162,12 @@ export const MeshPortalMaterial: ForwardRefComponent<PortalProps, ThreeElements[
           orthoCam.position.set(0, 0, 1)
           orthoCam.lookAt(0, 0, 0)
 
+          let sdf: THREE.WebGLRenderTarget
           withRenderTarget(renderer, () => {
             renderer.setRenderTarget(maskRenderTarget)
             renderer.render(tempMesh, orthoCam)
             const sg = makeSDFGenerator(resolution, resolution, renderer)
-            const sdf = sg(maskRenderTarget.texture)
+            sdf = sg(maskRenderTarget.texture)
             const readSdf = new Float32Array(resolution * resolution)
             renderer.readRenderTargetPixels(sdf, 0, 0, resolution, resolution, readSdf)
             // Get smallest value in sdf
@@ -175,6 +179,14 @@ export const MeshPortalMaterial: ForwardRefComponent<PortalProps, ThreeElements[
             ref.current.size = min
             ref.current.sdf = sdf.texture
           })
+          tempMaterial.dispose()
+
+          return () => {
+            sdf.dispose()
+            // Restored, so the mask is drawn again if the effect re-runs
+            material.sdf = previousSdf
+            material.size = previousSize
+          }
         }
       }, [resolution, blur])
 
@@ -286,6 +298,13 @@ function ManagePortalScene({
     )
     return [quad, blend]
   }, [])
+
+  React.useEffect(() => {
+    return () => {
+      ;(quad.material as THREE.Material).dispose()
+      quad.dispose()
+    }
+  }, [quad])
 
   useFrame(
     (state) => {
@@ -543,6 +562,22 @@ const makeSDFGenerator = (clientWidth, clientHeight, renderer) => {
     compositeRender.render(renderer)
     // Left as is: the only caller, the SDF layout effect, restores its binding with withRenderTarget.
     renderer.setRenderTarget(null)
+
+    // Only the final target is kept, everything else was needed for this one run
+    for (const target of [
+      outsideRenderTarget,
+      insideRenderTarget,
+      outsideRenderTarget2,
+      insideRenderTarget2,
+      outsideRenderTargetFinal,
+      insideRenderTargetFinal,
+    ]) {
+      target.dispose()
+    }
+    for (const quad of [uvRender, uvRenderInside, jumpFloodRender, distanceFieldRender, compositeRender]) {
+      ;(quad.material as THREE.Material).dispose()
+      quad.dispose()
+    }
     return ft
   }
 }

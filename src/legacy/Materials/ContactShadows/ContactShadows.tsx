@@ -124,7 +124,18 @@ export const ContactShadows: ForwardRefComponent<ContactShadowsProps, THREE.Grou
         verticalBlurMaterial,
         renderTargetBlur,
       ]
-    }, [resolution, width, height, scale, color])
+    }, [resolution, width, height, color])
+
+    React.useEffect(() => {
+      return () => {
+        renderTarget.dispose()
+        renderTargetBlur.dispose()
+        planeGeometry.dispose()
+        depthMaterial.dispose()
+        horizontalBlurMaterial.dispose()
+        verticalBlurMaterial.dispose()
+      }
+    }, [renderTarget, renderTargetBlur, planeGeometry, depthMaterial, horizontalBlurMaterial, verticalBlurMaterial])
 
     const blurShadows = (blur) => {
       blurPlane.visible = true

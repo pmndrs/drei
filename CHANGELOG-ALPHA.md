@@ -502,6 +502,19 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### `ContactShadows`, `MeshReflectorMaterial`, `MeshPortalMaterial` and `Trail` dispose what they create
+
+The legacy versions of these four, and the WebGPU `Trail`, created render targets, geometries or
+materials outside JSX and never disposed them, so every unmount left them on the GPU.
+`ContactShadows` also rebuilt its render targets whenever `scale` changed identity, which an inline
+`scale={[10, 10]}` does on every render, and `MeshReflectorMaterial` rebuilds its own whenever a prop
+such as `mixStrength` changes. Both kept the replaced ones.
+
+They now dispose each object when it is replaced and on unmount. The portal's SDF pass disposes its
+working targets once the mask is drawn, and the mask on unmount.
+
+**Files changed:** `src/legacy/Materials/ContactShadows/ContactShadows.tsx`, `src/legacy/Materials/MeshReflectorMaterial/MeshReflectorMaterial.tsx`, `src/legacy/Materials/BlurPass/BlurPass.tsx`, `src/legacy/Materials/MeshPortalMaterial/MeshPortalMaterial.tsx`, `src/legacy/Effects/Trail/Trail.tsx`, `src/webgpu/Effects/Trail/Trail.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

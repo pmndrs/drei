@@ -203,6 +203,14 @@ export const MeshReflectorMaterial: ForwardRefComponent<MeshReflectorMaterialPro
         mixContrast,
       ])
 
+      React.useEffect(() => {
+        return () => {
+          fbo1.dispose()
+          fbo2.dispose()
+          blurpass.dispose()
+        }
+      }, [fbo1, fbo2, blurpass])
+
       useFrame(() => {
         const parent = (materialRef.current as any).parent || (materialRef.current as any)?.__r3f.parent?.object
         if (!parent) return

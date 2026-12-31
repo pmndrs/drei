@@ -502,6 +502,22 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### WebGPU `SoftShadows` draws correct shadows (#2664)
+
+- Shadows have a dark core and the intended penumbra again. The filter converted the receiver depth
+  from [-1, 1] to [0, 1], but three passes it in [0, 1] since r183, so shadows were washed out and
+  spread much too wide.
+- On `WebGPURenderer`'s WebGL2 backend with `PCFShadowMap` (r3f's default), everything that receives
+  shadows inside the light's shadow camera was black. three leaves the depth texture on linear
+  filtering there, which WebGL2 can't do without a comparison function. `PCSSShadowNode` now uses
+  nearest filtering, as three does for the other shadow types.
+
+Added a co-located story, tagged `parity` against the legacy component, and a browser test.
+
+**Files changed:** `src/webgpu/Staging/SoftShadows/PCSSShadowNode.ts`,
+`src/webgpu/Staging/SoftShadows/SoftShadows.stories.tsx` (new),
+`test/browser/SoftShadows.test.tsx` (new)
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

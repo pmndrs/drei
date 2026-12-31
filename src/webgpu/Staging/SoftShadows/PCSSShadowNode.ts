@@ -9,7 +9,7 @@
     https://www.gamedev.net/tutorials/programming/graphics/contact-hardening-soft-shadows-made-fast-r4906/
 */
 
-import { ShadowNode, Light } from 'three/webgpu'
+import { ShadowNode, Light, NearestFilter } from 'three/webgpu'
 import {
   Fn,
   float,
@@ -55,9 +55,8 @@ const createPCSSFilter = (size: number, samples: number, focus: number) => {
     const phi = interleavedGradientNoise(screenCoordinate.xy).mul(6.28318530718)
 
     const uv = shadowCoord.xy
-    // shadowCoord.z is in [-1,1] for WebGPU, convert back to [0,1] to match depth texture
-    // Reverse of: z * 2 - 1, so: (z + 1) / 2
-    const zReceiver = shadowCoord.z.add(1).mul(0.5)
+    // Already in [0,1] on both backends, like the depth texture (three r183+)
+    const zReceiver = shadowCoord.z
 
     // ============================================
     // STEP 1: Find average blocker depth
@@ -149,6 +148,22 @@ export class PCSSShadowNode extends ShadowNode {
     if (result.depthTexture) {
       result.depthTexture.compareFunction = null
     }
+
+    return result
+  }
+
+  /**
+   * Override to disable linear filtering, which three turns on for PCFShadowMap.
+   * WebGL2 can't filter a depth texture without a comparison function: every sample would read 0.
+   */
+  setupShadow(builder: any) {
+    // Call parent method (not in TS types but exists at runtime)
+    const parentMethod = Object.getPrototypeOf(Object.getPrototypeOf(this)).setupShadow
+    const result = parentMethod.call(this, builder)
+
+    const { depthTexture } = (this as any).shadowMap
+    depthTexture.minFilter = NearestFilter
+    depthTexture.magFilter = NearestFilter
 
     return result
   }

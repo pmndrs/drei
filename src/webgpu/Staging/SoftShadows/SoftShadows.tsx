@@ -65,6 +65,7 @@ export type SoftShadowsProps = {
  */
 export function SoftShadows({ size = 25, samples = 10, focus = 0 }: SoftShadowsProps) {
   const scene = useThree((state) => state.scene)
+  const shadowNodes = React.useRef<PCSSShadowNode[]>([])
 
   React.useLayoutEffect(() => {
     const originalShadowNodes = new Map<string, any>()
@@ -73,11 +74,14 @@ export function SoftShadows({ size = 25, samples = 10, focus = 0 }: SoftShadowsP
       const light = obj as Light & { isLight?: boolean; castShadow?: boolean; shadow?: any }
       if (light.isLight && light.castShadow && light.shadow) {
         originalShadowNodes.set(light.uuid, light.shadow.shadowNode)
-        light.shadow.shadowNode = new PCSSShadowNode(light, { size, samples, focus })
+        const shadowNode = new PCSSShadowNode(light, { size, samples, focus })
+        light.shadow.shadowNode = shadowNode
+        shadowNodes.current.push(shadowNode)
       }
     })
 
     return () => {
+      shadowNodes.current = []
       scene.traverse((obj) => {
         const light = obj as Light & { isLight?: boolean; shadow?: any }
         if (originalShadowNodes.has(light.uuid)) {
@@ -85,7 +89,12 @@ export function SoftShadows({ size = 25, samples = 10, focus = 0 }: SoftShadowsP
         }
       })
     }
-  }, [scene, size, samples, focus])
+  }, [scene])
+
+  // three keeps using a light's first shadow node, so update that one instead of replacing it
+  React.useLayoutEffect(() => {
+    shadowNodes.current.forEach((shadowNode) => Object.assign(shadowNode, { size, samples, focus }))
+  }, [size, samples, focus])
 
   return null
 }

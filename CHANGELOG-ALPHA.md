@@ -518,6 +518,16 @@ Added a co-located story, tagged `parity` against the legacy component, and a br
 `src/webgpu/Staging/SoftShadows/SoftShadows.stories.tsx` (new),
 `test/browser/SoftShadows.test.tsx` (new)
 
+#### WebGPU `SoftShadows` responds to prop changes
+
+Changing `size`, `samples` or `focus` after the first frame had no effect: the component gave the
+light a new `PCSSShadowNode`, but three keeps using the one it compiled first. The component now
+keeps one node per light and updates it, and the shader reads the three options live, so a change
+needs no recompile. This also works on a `PCSSShadowNode` you create yourself (`node.size = 50`).
+
+**Files changed:** `src/webgpu/Staging/SoftShadows/PCSSShadowNode.ts`,
+`src/webgpu/Staging/SoftShadows/SoftShadows.tsx`, `test/browser/SoftShadows.test.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

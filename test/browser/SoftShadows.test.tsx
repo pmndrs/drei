@@ -1,5 +1,5 @@
 import * as React from 'react'
-import { createRoot as createLegacyRoot, useThree, type RootState } from '@react-three/fiber/legacy'
+import { createRoot as createLegacyRoot, flushSync, useThree, type RootState } from '@react-three/fiber/legacy'
 import { createRoot as createWebGPURoot } from '@react-three/fiber'
 import { BasicShadowMap, OrthographicCamera, PCFShadowMap, WebGLRenderer, WebGLRenderTarget } from 'three'
 import { RenderTarget, WebGPURenderer } from 'three/webgpu'
@@ -27,7 +27,7 @@ describe.each([
     return null
   }
 
-  beforeEach(async () => {
+  async function setup() {
     state = undefined
     canvas = document.createElement('canvas')
     document.body.appendChild(canvas)
@@ -51,20 +51,23 @@ describe.each([
     }
     renderer.shadowMap.enabled = true
     renderer.shadowMap.type = shadowMapType === 'PCFShadowMap' ? PCFShadowMap : BasicShadowMap
-  })
+  }
 
-  afterEach(() => {
+  function teardown() {
     root.unmount()
     renderer.dispose()
     canvas.remove()
-  })
+  }
+
+  beforeEach(setup)
+  afterEach(teardown)
 
   /** Renders a box above a floor, lit from +x at 45 degrees, and returns a reader for the floor's brightness. */
-  async function renderFloor() {
-    root.render(
+  async function renderFloor(softShadows = <SoftShadows />) {
+    const element = (
       <>
         <CaptureState />
-        <SoftShadows />
+        {softShadows}
         <directionalLight castShadow position={[5, 5, 0]} intensity={3} shadow-mapSize={[512, 512]}>
           <orthographicCamera attach="shadow-camera" args={[-5, 5, 5, -5, 0.1, 20]} />
         </directionalLight>
@@ -78,6 +81,7 @@ describe.each([
         </mesh>
       </>
     )
+    flushSync(() => root.render(element))
     await expect.poll(() => state).toBeDefined()
     const { scene, camera } = state!
     let pixels: ArrayLike<number>
@@ -112,5 +116,26 @@ describe.each([
     expect(floorAt(0)).toBeLessThan(0.1)
     expect(floorAt(-1.5)).toBeGreaterThan(0.65)
     expect(floorAt(-2.5)).toBeGreaterThan(0.65)
+  })
+
+  /** The floor's brightness across the whole view */
+  async function profileOf(props: React.ComponentProps<typeof SoftShadows>) {
+    const floorAt = await renderFloor(<SoftShadows {...props} />)
+    return Array.from({ length: SIZE }, (_, i) => floorAt(((i + 0.5) / SIZE) * 2 * EXTENT - EXTENT))
+  }
+
+  // three caches a light's shadow node, so the node made for the new props was never used
+  test.runIf(rendererType === 'WebGPURenderer').each([
+    ['size', { size: 0 }, { size: 25 }],
+    ['samples', { samples: 1 }, { samples: 20 }],
+    ['focus', { focus: 0 }, { focus: 2 }],
+  ])('changing %s after the first frame updates the shadow', async (_, from, to) => {
+    const first = await profileOf(from)
+    const changed = await profileOf(to)
+    expect(changed).not.toEqual(first)
+    // The same as mounting with the new props
+    teardown()
+    await setup()
+    expect(changed).toEqual(await profileOf(to))
   })
 })

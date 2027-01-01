@@ -128,20 +128,16 @@ float PCSS (sampler2D shadowMap, vec4 coords) {
   return vogelFilter(shadowMap, uv, zReceiver, 1.25 * penumbraRatio, angle);
 }`
 
-function reset(renderer, scene, camera) {
+function reset(scene) {
   scene.traverse((object) => {
-    if (object.material) {
-      renderer.properties.remove(object.material)
-      object.material.dispose?.()
-    }
+    // three only compiles the changed shader chunk once every material sharing the old program is disposed
+    if (object.material) [object.material].flat().forEach((material) => material.dispose?.())
   })
-  renderer.info.programs.length = 0
-  renderer.compile(scene, camera)
 }
 
 /**
  * Injects percent closer soft shadows (PCSS) into Three.js shadow shader chunks.
- * Mounting/unmounting causes shader recompilation.
+ * Mounting, unmounting and changing props cause shader recompilation.
  *
  * Note: PCSS requires BasicShadowMap to read raw depth values. This component
  * will automatically set the shadow map type to BasicShadowMap.
@@ -154,7 +150,6 @@ function reset(renderer, scene, camera) {
 export function SoftShadows({ focus = 0, samples = 10, size = 25 }: SoftShadowsProps) {
   const renderer = useThree((state) => state.renderer)
   const scene = useThree((state) => state.scene)
-  const camera = useThree((state) => state.camera)
   React.useEffect(() => {
     const originalShader = THREE.ShaderChunk.shadowmap_pars_fragment
     const originalShadowMapType = renderer.shadowMap.type
@@ -183,12 +178,12 @@ export function SoftShadows({ focus = 0, samples = 10, size = 25 }: SoftShadowsP
     }
 
     THREE.ShaderChunk.shadowmap_pars_fragment = shader
-    reset(renderer, scene, camera)
+    reset(scene)
 
     return () => {
       THREE.ShaderChunk.shadowmap_pars_fragment = originalShader
       renderer.shadowMap.type = originalShadowMapType
-      reset(renderer, scene, camera)
+      reset(scene)
     }
   }, [focus, size, samples])
   return null

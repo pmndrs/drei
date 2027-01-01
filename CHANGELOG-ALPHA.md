@@ -502,6 +502,17 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### Legacy `SoftShadows` responds to prop changes
+
+Changing `size`, `samples` or `focus` after the first frame had no effect on WebGL, and neither did
+mounting or unmounting `SoftShadows` when the shadow map type was already `BasicShadowMap`. three
+reuses a compiled program until every material using it is disposed, and the component deleted the
+materials' renderer properties before disposing them, so the old program was never released. Meshes
+with an array of materials were skipped as well.
+
+**Files changed:** `src/legacy/Materials/SoftShadows/SoftShadows.tsx`,
+`test/browser/LegacySoftShadows.test.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

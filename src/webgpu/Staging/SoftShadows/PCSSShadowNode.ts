@@ -9,9 +9,10 @@
     https://www.gamedev.net/tutorials/programming/graphics/contact-hardening-soft-shadows-made-fast-r4906/
 */
 
-import { ShadowNode, Light } from 'three/webgpu'
+import { ShadowNode, Light, NearestFilter } from 'three/webgpu'
 import {
   Fn,
+  Loop,
   float,
   int,
   vec2,
@@ -36,9 +37,13 @@ export type PCSSShadowNodeOptions = {
 /**
  * Creates a PCSS filter function for use with shadow nodes.
  * Uses raw depth sampling (no hardware comparison) since PCSS needs to read actual depth values.
+ * Reads the options from the node on every render, so changing them needs no recompile.
  */
-const createPCSSFilter = (size: number, samples: number, focus: number) => {
-  const sampleCount = Math.min(Math.max(samples, 1), 20)
+const createPCSSFilter = (node: PCSSShadowNode) => {
+  const size = (reference('size', 'float', node) as any).setGroup(renderGroup)
+  const focus = (reference('focus', 'float', node) as any).setGroup(renderGroup)
+  const samples = (reference('samples', 'float', node) as any).setGroup(renderGroup)
+  const sampleCount = int(samples.clamp(1, 20))
 
   return Fn(({ depthTexture, shadowCoord, shadow, depthLayer }: any) => {
     // Raw depth sampling in [0,1] range (no comparison sampler - we disabled compareFunction)
@@ -55,20 +60,19 @@ const createPCSSFilter = (size: number, samples: number, focus: number) => {
     const phi = interleavedGradientNoise(screenCoordinate.xy).mul(6.28318530718)
 
     const uv = shadowCoord.xy
-    // shadowCoord.z is in [-1,1] for WebGPU, convert back to [0,1] to match depth texture
-    // Reverse of: z * 2 - 1, so: (z + 1) / 2
-    const zReceiver = shadowCoord.z.add(1).mul(0.5)
+    // Already in [0,1] on both backends, like the depth texture (three r183+)
+    const zReceiver = shadowCoord.z
 
     // ============================================
     // STEP 1: Find average blocker depth
     // ============================================
     const blockerSearchRadius = texelSize.x.mul(size).mul(2)
 
-    const blockerDepthSum = float(focus).toVar('blockerDepthSum')
+    const blockerDepthSum = focus.toVar('blockerDepthSum')
     const blockerCount = float(0).toVar('blockerCount')
 
-    for (let i = 0; i < sampleCount; i++) {
-      const offset = vogelDiskSample(int(i), int(sampleCount), phi).mul(blockerSearchRadius)
+    Loop({ start: int(0), end: sampleCount, type: 'int', condition: '<' }, ({ i }: any) => {
+      const offset = vogelDiskSample(i, sampleCount, phi).mul(blockerSearchRadius)
       const sampleUV = uv.add(offset)
       const sampleDepthVal = sampleDepth(sampleUV)
 
@@ -76,7 +80,7 @@ const createPCSSFilter = (size: number, samples: number, focus: number) => {
       const isBlocker = step(sampleDepthVal, zReceiver).sub(step(zReceiver, sampleDepthVal)).max(0)
       blockerDepthSum.addAssign(sampleDepthVal.mul(isBlocker))
       blockerCount.addAssign(isBlocker)
-    }
+    })
 
     const avgBlockerDepth = blockerDepthSum.div(blockerCount.max(1))
 
@@ -92,15 +96,15 @@ const createPCSSFilter = (size: number, samples: number, focus: number) => {
     // ============================================
     const shadowSum = float(0).toVar('shadowSum')
 
-    for (let i = 0; i < sampleCount; i++) {
-      const offset = vogelDiskSample(int(i), int(sampleCount), phi).mul(filterRadius)
+    Loop({ start: int(0), end: sampleCount, type: 'int', condition: '<' }, ({ i }: any) => {
+      const offset = vogelDiskSample(i, sampleCount, phi).mul(filterRadius)
       const sampleUV = uv.add(offset)
       const sampleDepthVal = sampleDepth(sampleUV)
       // In shadow if depth < receiver (occluder is closer), so lit = step(zReceiver, depth)
       shadowSum.addAssign(step(zReceiver, sampleDepthVal))
-    }
+    })
 
-    const shadowResult = shadowSum.div(sampleCount)
+    const shadowResult = shadowSum.div(float(sampleCount))
 
     // If no blockers found, return fully lit; otherwise return shadow
     const hasBlockers = blockerCount.greaterThan(0.5)
@@ -154,9 +158,25 @@ export class PCSSShadowNode extends ShadowNode {
   }
 
   /**
+   * Override to disable linear filtering, which three turns on for PCFShadowMap.
+   * WebGL2 can't filter a depth texture without a comparison function: every sample would read 0.
+   */
+  setupShadow(builder: any) {
+    // Call parent method (not in TS types but exists at runtime)
+    const parentMethod = Object.getPrototypeOf(Object.getPrototypeOf(this)).setupShadow
+    const result = parentMethod.call(this, builder)
+
+    const { depthTexture } = (this as any).shadowMap
+    depthTexture.minFilter = NearestFilter
+    depthTexture.magFilter = NearestFilter
+
+    return result
+  }
+
+  /**
    * Override to use our PCSS filter instead of the default filter.
    */
   getShadowFilterFn(_type: number) {
-    return createPCSSFilter(this.size, this.samples, this.focus)
+    return createPCSSFilter(this)
   }
 }

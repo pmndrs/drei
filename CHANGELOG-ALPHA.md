@@ -502,6 +502,32 @@ needs a stencil buffer as well (`gl={{ stencil: true }}`).
 
 ### Bug Fixes
 
+#### WebGPU `SoftShadows` draws correct shadows (#2664)
+
+- Shadows have a dark core and the intended penumbra again. The filter converted the receiver depth
+  from [-1, 1] to [0, 1], but three passes it in [0, 1] since r183, so shadows were washed out and
+  spread much too wide.
+- On `WebGPURenderer`'s WebGL2 backend with `PCFShadowMap` (r3f's default), everything that receives
+  shadows inside the light's shadow camera was black. three leaves the depth texture on linear
+  filtering there, which WebGL2 can't do without a comparison function. `PCSSShadowNode` now uses
+  nearest filtering, as three does for the other shadow types.
+
+Added a co-located story, tagged `parity` against the legacy component, and a browser test.
+
+**Files changed:** `src/webgpu/Staging/SoftShadows/PCSSShadowNode.ts`,
+`src/webgpu/Staging/SoftShadows/SoftShadows.stories.tsx` (new),
+`test/browser/SoftShadows.test.tsx` (new)
+
+#### WebGPU `SoftShadows` responds to prop changes
+
+Changing `size`, `samples` or `focus` after the first frame had no effect: the component gave the
+light a new `PCSSShadowNode`, but three keeps using the one it compiled first. The component now
+keeps one node per light and updates it, and the shader reads the three options live, so a change
+needs no recompile. This also works on a `PCSSShadowNode` you create yourself (`node.size = 50`).
+
+**Files changed:** `src/webgpu/Staging/SoftShadows/PCSSShadowNode.ts`,
+`src/webgpu/Staging/SoftShadows/SoftShadows.tsx`, `test/browser/SoftShadows.test.tsx`
+
 #### `Outlines` from the root entry is the WebGPU implementation (#2803, #2818)
 
 The root and `/experimental` entries exported the GLSL `Outlines`, a `ShaderMaterial` that the

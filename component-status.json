@@ -8,7 +8,7 @@
     "wontPort": 7,
     "withStory": 109,
     "webgpuImplemented": 32,
-    "webgpuWithStory": 16,
+    "webgpuWithStory": 17,
     "webgpuExercised": 31,
     "webgpuCopies": 0,
     "agnosticButNot": 0,
@@ -4128,7 +4128,7 @@
           "exercised": true
         },
         "webgpu": {
-          "story": false,
+          "story": true,
           "test": true,
           "docs": false,
           "exercised": true
